@@ -5837,16 +5837,25 @@ getgenv().BoatTween = (function()
 				st.busy = false
 				return true
 			end
+			local bspeed = tonumber(Settings["Value Speed Tween Boat"]) or 350
 			local sp = seat.Position
 			local off = sp - tpos
 			local aim = off.Magnitude > ARRIVE_DIST and (tpos + off.Unit * ARRIVE_DIST) or sp
 			aim = Vector3.new(aim.X, BOAT_TWEEN_Y, aim.Z)
-			cancelBoat()
-			pcall(function()
-				seat.CFrame = CFrame.new(aim) * (seat.CFrame - seat.Position)
-				seat.AssemblyLinearVelocity = Vector3.zero
-				seat.AssemblyAngularVelocity = Vector3.zero
-			end)
+			if math.abs(sp.Y - BOAT_TWEEN_Y) > 0.5 then
+				pcall(function()
+					seat.CFrame = CFrame.new(sp.X, BOAT_TWEEN_Y, sp.Z) * (seat.CFrame - seat.Position)
+					seat.AssemblyLinearVelocity = Vector3.zero
+					seat.AssemblyAngularVelocity = Vector3.zero
+				end)
+			end
+			pcall(
+				manageTween,
+				seat,
+				CFrame.new(aim) * (seat.CFrame - seat.Position),
+				bspeed,
+				"TweenBoat"
+			)
 			return true
 		end
 		if st.riding then
