@@ -5667,6 +5667,7 @@ getgenv().BoatTween = (function()
 	local DEALER_SKIP_DIST = 1000
 	local REUSE_DIST = 300
 	local ARRIVE_DIST = 450
+	local BOAT_TWEEN_Y = 150
 	local lp = game:GetService("Players").LocalPlayer
 	local RS = game:GetService("ReplicatedStorage")
 	local VIM = game:GetService("VirtualInputManager")
@@ -5836,17 +5837,16 @@ getgenv().BoatTween = (function()
 				st.busy = false
 				return true
 			end
-			local bspeed = tonumber(Settings["Value Speed Tween Boat"]) or 350
 			local sp = seat.Position
 			local off = sp - tpos
 			local aim = off.Magnitude > ARRIVE_DIST and (tpos + off.Unit * ARRIVE_DIST) or sp
-			pcall(
-				manageTween,
-				seat,
-				CFrame.new(aim) * (seat.CFrame - seat.Position),
-				bspeed,
-				"TweenBoat"
-			)
+			aim = Vector3.new(aim.X, BOAT_TWEEN_Y, aim.Z)
+			cancelBoat()
+			pcall(function()
+				seat.CFrame = CFrame.new(aim) * (seat.CFrame - seat.Position)
+				seat.AssemblyLinearVelocity = Vector3.zero
+				seat.AssemblyAngularVelocity = Vector3.zero
+			end)
 			return true
 		end
 		if st.riding then
