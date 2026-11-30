@@ -5999,6 +5999,36 @@ do
 		rv:FireServer(part)
 		return true
 	end
+	local function simClickCloud(obj)
+		local part = cloudPart(obj)
+		if not part then
+			return
+		end
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local v, onScreen = cam:WorldToViewportPoint(part.Position)
+		if not onScreen then
+			pcall(function()
+				cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
+			end)
+			task.wait()
+			v, onScreen = cam:WorldToViewportPoint(part.Position)
+		end
+		local x, y = v.X, v.Y
+		if not onScreen then
+			x, y = cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2
+		end
+		local vim = game:GetService("VirtualInputManager")
+		pcall(function()
+			vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
+		end)
+		task.wait(0.05)
+		pcall(function()
+			vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
+		end)
+	end
 	local function cloudAlive(obj)
 		if not obj or not obj.Parent then
 			return false
@@ -6119,6 +6149,7 @@ do
 						local hit = target
 						st.cloudSkip[hit] = tick() + CFG.CLOUD_SKIP_TIME
 						target = nil
+						pcall(simClickCloud, hit)
 						pcall(attackCloud, hit)
 						task.wait(0.15)
 						I()
