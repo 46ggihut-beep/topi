@@ -5089,21 +5089,21 @@ TweenManager = getgenv().TweenManager
 local l, Q, S, L, d =
 	{
 		Sea1 = {
-			Colosseum = Vector3.new(-2143.41333, 152.074326, -3025.54614),
-			Desert = Vector3.new(1330.68298, 103.55368, 4489.30615),
-			Fountain = Vector3.new(5420.33643, 431.04068, 4396.38721),
-			Jungle = Vector3.new(-1340.21948, 136.020538, -101.374214),
-			["Marine Fortress"] = Vector3.new(-5180.23828, 281.343445, 4383.03174),
-			["Middle Town"] = Vector3.new(-703.16748, 9.55188751, 1575.1864),
-			["Pirate Village"] = Vector3.new(-807.662109, 27.8020515, 4119.30127),
-			Prison = Vector3.new(5270.56934, 163.508469, 844.72821),
-			Sky = Vector3.new(-4808.76904, 721.326355, -2668.81787),
-			Snow = Vector3.new(1394.46399, 39.0448875, -1321.63904),
-			["Starter Island"] = Vector3.new(1038.29968, 112.1365051, 1287.83447),
-			["Starter Marine"] = Vector3.new(-3096.51929, 231.443558, 2087.51929),
-			Underwater = Vector3.new(61147.9766, 20.5708408, 1366.09839),
-			["Upper Sky"] = Vector3.new(-7950.03662, 5815.68457, -1968.3374),
-			Volcano = Vector3.new(-5513.97852, 64.4943161, 8577.40039),
+			Jungle = Vector3.new(-1544, 52, 77),
+			Colosseum = Vector3.new(-1511, 62, -3035),
+			Desert = Vector3.new(1317, 158, 4465),
+			Fountain = Vector3.new(5439, 415, 4393),
+			["Marine Fortress"] = Vector3.new(-4871, 141, 4329),
+			["Middle Town"] = Vector3.new(-706, 48, 1586),
+			["Pirate Village"] = Vector3.new(-1259, 111, 4070),
+			Prison = Vector3.new(5063, 134, 735),
+			Sky = Vector3.new(-4860, 927, -916),
+			Snow = Vector3.new(1395, 36, -1322),
+			["Starter Island"] = Vector3.new(846, 15, 1492),
+			["Starter Marine"] = Vector3.new(-2924, 59, 2299),
+			Underwater = Vector3.new(61162, 52, 1317),
+			["Upper Sky"] = Vector3.new(-5974, 5469, 2088),
+			Volcano = Vector3.new(-5561, 97, 8472),
 		},
 		Sea2 = {
 			Cafe = Vector3.new(-382, 74, 356),
@@ -5248,6 +5248,171 @@ local function o(V)
 	end
 	return false
 end
+-- ===== Portal (Sea1/Sea2/Sea3): dung Portal-Portal khi skill hoi, dich ngoai 2500 quanh player =====
+-- Pos portal: l.Sea1 da cap nhat; l.Sea2 / l.Sea3 van la pos CU, can cap nhat sau
+do
+	local SKIP_RANGE = 2500   -- dich trong 2500 quanh player: khong can portal
+	local ARRIVE_RADIUS = 500 -- coi nhu da toi: gan dich hoac gan pos dao
+	local SPOT_RANGE = 3000   -- pos portal phai nam trong 3000 quanh dich (dich o vung khac vd Submerged thi nhuong submarine)
+	local WAIT_TIMEOUT = 10
+	local LIFT_Y = 100        -- nang len sau khi toi noi de khong bi keo nguoc
+	local RunService = game:GetService("RunService")
+	local state = { busy = false, retryAt = 0 }
+
+	local function getPortalTool()
+		local c = t.Character
+		return (c and c:FindFirstChild("Portal-Portal")) or t.Backpack:FindFirstChild("Portal-Portal")
+	end
+
+	-- pos dao (portal) gan dich nhat
+	local function pickSpot(mapName, targetPos)
+		local bName, bPos, bDist
+		for name, pos in pairs(l[mapName] or {}) do
+			local dd = (pos - targetPos).Magnitude
+			if not bDist or dd < bDist then
+				bName, bPos, bDist = name, pos, dd
+			end
+		end
+		return bName, bPos, bDist
+	end
+
+	-- giu player lo lung tren khong (khong roi lai xuong ghe)
+	local function hover(hrp)
+		if not hrp:FindFirstChild("FloatForce") then
+			local bv = Instance.new("BodyVelocity")
+			bv.Name = "FloatForce"
+			bv.Velocity = Vector3.zero
+			bv.MaxForce = Vector3.new(100000, 100000, 100000)
+			bv.P = 10000
+			bv.Parent = hrp
+		end
+	end
+
+	-- roi ghe: nhay ra, tat ghe (client), nang len Y va giu tren khong
+	local function leaveSeat(hum, hrp)
+		local seat = hum.SeatPart
+		if not seat and not hum.Sit then
+			return false
+		end
+		pcall(function()
+			d:SendKeyEvent(true, "Space", false, game)
+			task.wait()
+			d:SendKeyEvent(false, "Space", false, game)
+		end)
+		hum.Jump = true
+		local t0 = tick()
+		while hum.SeatPart and tick() - t0 < 1 do
+			task.wait()
+		end
+		if hum.SeatPart then
+			hum.Sit = false
+		end
+		if seat then
+			pcall(function() seat.Disabled = true end)
+		end
+		hover(hrp)
+		hrp.CFrame = hrp.CFrame + Vector3.new(0, LIFT_Y, 0)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		return true
+	end
+
+	-- dung tween (ca boat tween), roi ghe thuyen neu dang ngoi
+	local function stopAndDismount(hum, hrp)
+		pcall(function()
+			if getgenv().BoatTween then
+				getgenv().BoatTween.Reset()
+			end
+		end)
+		TweenManager.CancelTweenOnly()
+		if leaveSeat(hum, hrp) then
+			task.wait(0.1)
+			leaveSeat(hum, hrp) -- lo bi ngoi lai ghe thi roi lan nua
+		end
+		hover(hrp)
+	end
+
+	-- Tra ve true neu dang/da xu ly portal (caller phai return, khong tween nua)
+	getgenv().PortalStep = function(hrp, targetPos)
+		if state.busy then
+			return true
+		end
+		if tick() < state.retryAt then
+			return false
+		end
+		local mapName = game.Workspace:GetAttribute("MAP")
+		if not l[mapName] or not hrp or not hrp.Parent then
+			return false
+		end
+		local tool = getPortalTool()
+		if not tool or not tool:FindFirstChild("Level") or tool.Level.Value <= 200 then
+			return false
+		end
+		local direct = (targetPos - hrp.Position).Magnitude
+		if direct <= SKIP_RANGE then
+			return false
+		end
+		local spotName, spotPos, viaPortal = pickSpot(mapName, targetPos)
+		if not spotName or viaPortal > SPOT_RANGE or (hrp.Position - spotPos).Magnitude < ARRIVE_RADIUS then
+			return false
+		end
+		local worth = getgenv().ShortcutWorth
+		if worth then
+			if not worth(direct, viaPortal, tonumber(getgenv().PortalOverheadSec) or 0) then
+				return false
+			end
+		elseif viaPortal >= direct then
+			return false
+		end
+		-- skill chua hoi: tra false de tween boat (neu bat) / tween thuong chay tiep
+		if not _() then
+			return false
+		end
+
+		state.busy = true
+		local ok, err = pcall(function()
+			local hum = t.Character and t.Character:FindFirstChildOfClass("Humanoid")
+			if not hum then
+				return
+			end
+			stopAndDismount(hum, hrp)
+			getgenv().noclip = true
+			BuddhaOffBeforeRemote()
+			if not o(spotName) then
+				state.retryAt = tick() + 2
+				return
+			end
+			-- dung im toi khi toi noi, roi nang len +LIFT_Y ngay
+			local deadline = tick() + WAIT_TIMEOUT
+			local arrived = false
+			repeat
+				RunService.Heartbeat:Wait()
+				local r = t.Character and t.Character:FindFirstChild("HumanoidRootPart")
+				if not r then
+					break
+				end
+				if hum.SeatPart or hum.Sit then
+					leaveSeat(hum, r) -- bi hut vao ghe: nhay ra + nang len lai
+				end
+				if (r.Position - spotPos).Magnitude < ARRIVE_RADIUS or (r.Position - targetPos).Magnitude < ARRIVE_RADIUS then
+					arrived = true
+					r.CFrame = r.CFrame + Vector3.new(0, LIFT_Y, 0)
+				end
+				r.AssemblyLinearVelocity = Vector3.zero
+				r.AssemblyAngularVelocity = Vector3.zero
+			until arrived or tick() > deadline
+			if not arrived then
+				state.retryAt = tick() + 2
+			end
+		end)
+		state.busy = false
+		if not ok then
+			warn("[Portal] " .. tostring(err))
+			state.retryAt = tick() + 2
+		end
+		return true
+	end
+end
+
 G = {
 	[Vector3.new(-16455.29, 527.75, 436.11)] = Vector3.new(-4967.68, 314.88, -3157.1),
 	[Vector3.new(-9513.47, 142.1, 5528.84)] = Vector3.new(-4967.68, 314.88, -3157.1),
@@ -6705,9 +6870,9 @@ do
 		end
 		return x, y
 	end
-	getgenv().ClickWorldPos = function(pos)
+	getgenv().ClickWorldPos = function(pos, interval)
 		local now = tick()
-		if now - (st.last or 0) < (getgenv().TreeClickInterval or 0.7) then
+		if now - (st.last or 0) < (interval or getgenv().TreeClickInterval or 0.7) then
 			return
 		end
 		st.last = now
@@ -6925,6 +7090,23 @@ function toTarget(P, e)
 			end
 			return
 		end
+		-- Uu tien: portal -> submarine -> cong portal (Sea1Gate/Sea2Gate/Sea3Gate)
+		-- Dich dang di bang submarine (vao Submerged tu Tiki): portal toi Tiki (gan NPC) thay vi tween toi NPC
+		do
+			local portalTarget = P.Position
+			local subZone = Vector3.new(11538.599609375, -2154.7021484375, 9827.3125)
+			if
+				game.PlaceId == getgenv().CheckPlaceId
+				and (P.Position - subZone).Magnitude <= 3000
+				and (subZone - H.Position).Magnitude > 3000
+				and getgenv().IsTikiBossKilled()
+			then
+				portalTarget = Vector3.new(-16269.4082, 23.9799957, 1371.66235) -- NPC submarine o Tiki
+			end
+			if Settings["Use Portal Teleport"] and getgenv().PortalStep and getgenv().PortalStep(H, portalTarget) then
+				return
+			end
+		end
 		Z = Vector3.new(11538.599609375, -2154.7021484375, 9827.3125)
 		if
 			game.PlaceId == getgenv().CheckPlaceId
@@ -6996,29 +7178,6 @@ function toTarget(P, e)
 				TweenManager.CancelCurrent()
 			end
 			return
-		end
-		if Settings["Use Portal Teleport"] then
-			local d = t.Character:FindFirstChild("Portal-Portal") or (t.Backpack:FindFirstChild("Portal-Portal"))
-			if d and d.Level.Value > 200 and (_()) then
-				for d, _ in pairs(l[game.Workspace:GetAttribute("MAP")] or {}) do
-					if
-						(P.Position - _).Magnitude <= 3000
-						and Y >= 3000
-						and (not getgenv().ShortcutWorth or getgenv().ShortcutWorth(Y, (P.Position - _).Magnitude, tonumber(getgenv().PortalOverheadSec) or 0))
-					then
-						getgenv().noclip = true
-						BuddhaOffBeforeRemote()
-						if o(d) then
-							local l = tick() + 5
-							repeat
-								task.wait(0.2)
-							until t.Character and (t.Character.HumanoidRootPart.Position - _).Magnitude < 500
-								or tick() > l
-							return
-						end
-					end
-				end
-			end
 		end
 		if game.PlaceId == getgenv().CheckPlaceId3 and getgenv().Sea1Gate.Step(H, P.Position) then
 			return
@@ -9701,7 +9860,12 @@ function FarmMastery(V)
 		return
 	end
 	if C == "Gun" and (t.Character:FindFirstChild(J)) then
-		if not (getgenv().ShootAllGun and getgenv().ShootAllGun(V.HumanoidRootPart, t.Character:FindFirstChild(J))) then
+		local gunTool = t.Character:FindFirstChild(J)
+		if J == "Skull Guitar" and getgenv().ClickWorldPos then
+			-- Skull Guitar: click vao mob giong luc pha cay / pha binh (thay vi ban remote TAP)
+			local cd = gunTool:FindFirstChild("Cooldown")
+			getgenv().ClickWorldPos(V.HumanoidRootPart.Position, (cd and tonumber(cd.Value)) or 0.3)
+		elseif not (getgenv().ShootAllGun and getgenv().ShootAllGun(V.HumanoidRootPart, gunTool)) then
 			ShootM1(V)
 		end
 	end
