@@ -10320,18 +10320,57 @@ function FarmMethod()
 					wait(0.4)
 				end
 			else
-				local Y = DetectPartSpawnMob(f, true)
+				-- [Topi] Het mob: bay toi spawn point (dung Y cua spawn) -> doi 0.4s -> teleport len Y+30
+				-- -> bay toi spawn point ke tiep -> lap lai toi khi co mob.
+				local root = t.Character and t.Character:FindFirstChild("HumanoidRootPart")
+				if not root then
+					return
+				end
+				local Y
+				local fName = string.find(f, "Lv.") and (f:gsub(" %p?Lv%.? %d+%p?", "")) or f
+				local bestDist = math.huge
+				for _, part in pairs(TableMobSpawn) do
+					if part:IsA("Part") and part.Parent and not part:FindFirstChild("Ignored") then
+						local nm = string.find(part.Name, "Lv.") and (part.Name:gsub(" %p?Lv%.? %d+%p?", "")) or part.Name
+						if nm == f or nm == fName then
+							local d = (part.Position - root.Position).Magnitude
+							if d < bestDist then
+								bestDist, Y = d, part
+							end
+						end
+					end
+				end
+				Y = Y or DetectPartSpawnMob(f, true)
 				if Y then
-					Instance.new("IntValue", Y).Name = "Ignored"
+					-- 1) bay toi spawn point (Y - 2), timeout 15s de khong ket
+					local t0 = os.clock()
 					repeat
 						task.wait()
-						toTarget(Y.CFrame * CFrame.new(0, 60, 0))
-					until (Y.Position - t.Character.HumanoidRootPart.Position).Magnitude <= 100
-						or (DetectMob(f))
+						toTarget(Y.CFrame * CFrame.new(0, -1, 0))
+						root = t.Character and t.Character:FindFirstChild("HumanoidRootPart")
+					until not root
+						or (Y.Position - root.Position).Magnitude <= 10
+						or DetectMob(f)
+						or os.clock() - t0 >= 15
 						or not Settings["Start Farm"]
 						or not StackFarm
-					wait(0.4)
+					if root and not DetectMob(f) and Settings["Start Farm"] and StackFarm then
+						-- 2) doi 0.4s o spawn point
+						wait(0.4)
+						-- 3) neu van chua co mob -> teleport len Y + 30
+						if not DetectMob(f) then
+							root = t.Character and t.Character:FindFirstChild("HumanoidRootPart")
+							if root then
+								root.CFrame = Y.CFrame * CFrame.new(0, 30, 0)
+							end
+						end
+					end
+					-- danh dau da ghe qua spawn nay; vong lap sau se bay toi spawn ke tiep
+					if not Y:FindFirstChild("Ignored") then
+						Instance.new("IntValue", Y).Name = "Ignored"
+					end
 				else
+					-- da ghe het spawn point ma chua co mob: reset va quet lai tu dau
 					DeleteIgnoredMobSpawn()
 				end
 			end
