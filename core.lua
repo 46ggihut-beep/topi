@@ -11978,7 +11978,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		table.clear(NoclipChanged)
 		humanoidRootPart.CFrame = CFrame.new(arg2)
 		humanoidRootPart.AssemblyLinearVelocity = Vector3.zero
-		task.wait(0.4)
+		task.wait(0.25)
 		character:MoveTo(arg3)
 		local now = tick()
 		while true do local __brk = false repeat
@@ -12093,7 +12093,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 	HiddenDialogueLoop = function()
 		while IsSecretQuestOn() do
 			pcall(AutoHiddenDialogue)
-			task.wait(0.4)
+			task.wait(0.25)
 		end
 	end
 	HiddenMaterialMobs = {
@@ -12205,7 +12205,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		local DialogueController = require(ReplicatedStorage.DialogueController)
 		HiddenEvent.dialogueBusy = tick() + (arg3 or 20) + 4
 		pcall(DialogueController.close)
-		task.wait(0.4)
+		task.wait(0.25)
 		local fisherman = HiddenModules.NpcList.List.Fisherman
 		if not fisherman then
 			return false
@@ -12218,7 +12218,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		local now = tick()
 		local n = 1
 		while true do local __brk = false repeat
-			task.wait(0.4)
+			task.wait(0.25)
 			local ok2, result2 = pcall(DialogueController.getActiveDialogue)
 			local pageStack = ok2 and result2 and result2._pageStack and result2._pageStack[#result2._pageStack]
 			if pageStack then
@@ -12250,7 +12250,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			end
 			__brk = true break
 		until true if __brk then break end end
-		task.wait(0.5)
+		task.wait(0.3)
 		pcall(DialogueController.close)
 		return arg2 and arg2() or true
 	end
@@ -12315,7 +12315,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		if not fishingData or fishingData == "None" then
 			if CountFishingBait(selectBait) > 0 then
 				CommF:InvokeServer("LoadItem", selectBait, { "Usables" })
-				task.wait(0.5)
+				task.wait(0.3)
 			elseif not BuyHiddenFishingGear(selectBait) then
 				return "Buy fishing bait from the Fisherman"
 			end
@@ -12345,7 +12345,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		end
 		HiddenHold(CFrame.new(fishSpot2, HiddenEvent.fishWater or fishSpot2 + Vector3.new(0, 0, 5)))
 		pcall(RunFishingCycle)
-		task.wait(0.4)
+		task.wait(0.25)
 		return "Fishing at the shore for Chef's Kiss"
 	end
 	GetHiddenFishCount = function()
@@ -12435,7 +12435,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				v6:Get()
 			end
 		end)
-		task.wait(0.6)
+		task.wait(0.35)
 		local v6 = GetHiddenDialogueKey(arg)
 		if v6 then
 			pcall(HiddenModules.Guide.interactQuestGiver, v6)
@@ -12448,7 +12448,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		HiddenEvent.dialogueBusy = tick() + (arg2 or 12) + 2
 		local flag = false
 		while true do local __brk = false repeat
-			task.wait(0.3)
+			task.wait(0.2)
 			HiddenEvent.stallGrace = tick() + 20
 			if PickHiddenDialogue(arg) then
 				flag = true
@@ -12463,7 +12463,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			__brk = true break
 		until true if __brk then break end end
 		if flag and DialogueController.Active then
-			task.wait(1)
+			task.wait(0.6)
 			pcall(DialogueController.close)
 		end
 		return flag
@@ -12505,7 +12505,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		end
 		HiddenHold(localPlayer.Character.HumanoidRootPart.CFrame)
 		EquipHiddenWeapon("Melee")
-		if os.clock() - (HiddenEvent.lastHit or 0) >= 0.4 then
+		if os.clock() - (HiddenEvent.lastHit or 0) >= 0.25 then
 			HiddenEvent.lastHit = os.clock()
 			HiddenModules.RegisterAttack:FireServer(0.3)
 			HiddenModules.RegisterHit:FireServer(arg)
@@ -12726,7 +12726,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					v9:Get()
 				end
 			end)
-			task.wait(1)
+			task.wait(0.6)
 			local v9 = HiddenModules.Guide.getRewardTracker()
 			local v10 = GetHiddenDialogueKey(v8.Name)
 			if v10 and v9 and v9.Options and v9.Options.Target == rewardLock then
@@ -12737,7 +12737,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			HiddenEvent.rewardLock = nil
 			local flag3 = false
 			for i_ = 1, 8 do
-				task.wait(0.5)
+				task.wait(0.3)
 				local v11 = HiddenModules.Guide.getRewardTracker()
 				flag3 = flag3 or v11 and v11.Options and v11.Options.Target == rewardLock
 			end
@@ -12762,7 +12762,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			for _, v7 in ipairs(GetInventoryItems()) do
 				if v7.Type == arg then
 					CommF:InvokeServer("LoadItem", v7.Name)
-					task.wait(0.5)
+					task.wait(0.3)
 					v6 = NameWeapon(arg, true)
 					break
 				end
@@ -12778,11 +12778,11 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			pcall(function()
 				CommF:InvokeServer("BuyItem", "Slingshot")
 			end)
-			task.wait(1)
+			task.wait(0.6)
 			for _, v7 in ipairs(GetInventoryItems()) do
 				if v7.Type == "Gun" then
 					CommF:InvokeServer("LoadItem", v7.Name)
-					task.wait(0.5)
+					task.wait(0.3)
 					break
 				end
 			end
@@ -12865,7 +12865,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 	HoldHiddenPrompt = function(arg)
 		if not pcall(function()
 			arg:InputHoldBegin()
-			task.wait(arg.HoldDuration + 0.35)
+			task.wait(arg.HoldDuration + 0.15)
 			arg:InputHoldEnd()
 		end) and fireproximityprompt then
 			pcall(fireproximityprompt, arg, arg.HoldDuration + 0.35)
@@ -12963,13 +12963,13 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			return v6 and v6._pageStack[#v6._pageStack]
 		end
 		pcall(DialogueController.close)
-		task.wait(0.3)
+		task.wait(0.2)
 		task.spawn(pcall, DialogueController.start, HiddenModules.NpcList.List[arg].DialogueCallback())
 		local now = tick()
 		local n = 0
 		while true do local __brk = false repeat
 			if tick() - now < 20 and n < #arg2 then
-				task.wait(0.4)
+				task.wait(0.25)
 				local v6 = fn()
 				if v6 then
 					local options2 = v6._options or {}
@@ -12986,7 +12986,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						if v7 then
 							n = n + (1)
 							DialogueController.select(v7)
-							task.wait(1)
+							task.wait(0.6)
 							break
 						end
 					end
@@ -12996,7 +12996,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			end
 			__brk = true break
 		until true if __brk then break end end
-		task.wait(1)
+		task.wait(0.6)
 		pcall(DialogueController.close)
 		return n == #arg2
 	end
@@ -13051,7 +13051,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					local v7 = GetNpcPosition("Sky Quest Giver 2")
 					local now = tick()
 					while IsSecretQuestOn() and tick() - now < 60 do
-						task.wait(0.3)
+						task.wait(0.2)
 						if v7 and HiddenSettle(v7 + Vector3.new(0, 1.5, 4), 10) then
 							TalkHiddenNpc("Sky Quest Giver 2", { "The old temple", "I'll get it" })
 							return "Accept The old temple quest"
@@ -13068,7 +13068,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		end
 		if not v6.solved then
 			arg:FireServer("Solved")
-			task.wait(2)
+			task.wait(1.2)
 			return "Turn the coils"
 		end
 		if arg:InvokeServer("TakeIntel") == true then
@@ -13292,7 +13292,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("LoadFruit", v7)
 			local now = tick()
 			while true do local __brk = false repeat
-				task.wait(0.3)
+				task.wait(0.2)
 				v6 = FindHiddenFruitTool()
 				if not (v6 or tick() - now > 4) then
 					break
@@ -13306,7 +13306,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		pcall(function()
 			localPlayer.Character.Humanoid:EquipTool(v6)
 		end)
-		task.wait(0.4)
+		task.wait(0.25)
 		local eatRemote = v6:FindFirstChild("EatRemote")
 		if eatRemote then
 			pcall(function()
@@ -13315,7 +13315,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		end
 		local now = tick()
 		while true do local __brk = false repeat
-			task.wait(0.3)
+			task.wait(0.2)
 			if not (localPlayer.Data.DevilFruit.Value ~= "" or tick() - now > 4) then
 				break
 			end
@@ -13325,7 +13325,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			return false, "could not eat the Blox Fruit, skipping this quest"
 		end
 		VxezeNotify("Hidden Event", "Ate " .. tostring(localPlayer.Data.DevilFruit.Value) .. " for " .. tostring(arg), "success", { Key = "hiddenatefruit" })
-		task.wait(1.5)
+		task.wait(0.9)
 		if not GetHiddenFruitM1() then
 			return false, "the eaten fruit has no M1 attack"
 		end
@@ -13352,7 +13352,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			v6 = ({ "Z", "X", "C", "V" })[HiddenEvent.skillIndex]
 		end
 		if not v6 then
-			task.wait(0.5)
+			task.wait(0.3)
 			return true
 		end
 		FaceHiddenTarget(arg.Position)
@@ -13363,7 +13363,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		pcall(function()
 			VirtualInputManager:SendKeyEvent(false, v6, false, game)
 		end)
-		task.wait(1.5)
+		task.wait(0.9)
 		return true
 	end
 	ShootHiddenGunAt = function(arg)
@@ -13825,7 +13825,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		end
 		HiddenHold(arg.CFrame * CFrame.new(0, 4, 4))
 		EquipHiddenWeapon("Melee")
-		if os.clock() - (HiddenEvent.lastHit or 0) >= 0.4 then
+		if os.clock() - (HiddenEvent.lastHit or 0) >= 0.25 then
 			HiddenEvent.lastHit = os.clock()
 			HiddenModules.RegisterAttack:FireServer(0.3)
 			HiddenModules.RegisterHit:FireServer(arg)
@@ -13955,7 +13955,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 	QueueHiddenReload = function()
 		return true
 	end
-	HopHiddenServer = function()
+	HopHiddenServer = function(reason)
 		HiddenEvent.hopped = HiddenEvent.hopped or {}
 		QueueHiddenReload()
 		local v6 = ListHiddenServers()
@@ -13963,7 +13963,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			for k in pairs(v6) do
 				if k ~= game.JobId and not HiddenEvent.hopped[k] then
 					HiddenEvent.hopped[k] = true
-					HiddenNotify("Dead boss hour, switching server", "hop" .. k, "travel")
+					HiddenNotify(reason or "Dead boss hour, switching server", "hop" .. k, "travel")
 					local function fn()
 						ReplicatedStorage.__ServerBrowser:InvokeServer("teleport", k)
 					end
@@ -13974,6 +13974,38 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			HiddenEvent.hopped = {}
 		end
 		return false
+	end
+	TryHopBlockedQuests = function(progress)
+		if not Settings["Hop Server For Secret Quest"] then
+			return false
+		end
+		-- ở server ít nhất 60s và giãn 60s giữa 2 lần hop
+		if tick() - HiddenEvent.joinedAt < 60 or tick() - (HiddenEvent.hopAt or 0) < 60 then
+			return false
+		end
+		local blocked = 0
+		for _, quest in ipairs(HiddenQuests) do
+			local untilTime = HiddenEvent.skipped[quest.Name]
+			if progress["Sea1/" .. quest.Island .. "/" .. quest.Name] ~= true and untilTime
+				and (untilTime > tick() or (HiddenEvent.waiting and HiddenEvent.waiting[quest.Name] ~= nil)) then
+				blocked = blocked + 1
+			end
+		end
+		if blocked <= 5 then
+			return false
+		end
+		HiddenEvent.hopAt = tick()
+		-- skip được lưu ra file, phải xóa trước khi hop để server mới kiểm tra lại từ đầu
+		for _, quest in ipairs(HiddenQuests) do
+			HiddenEvent.skipped[quest.Name] = nil
+			if HiddenEvent.waiting then
+				HiddenEvent.waiting[quest.Name] = nil
+			end
+		end
+		SaveHiddenSkip()
+		HiddenEvent.current = nil
+		SetHiddenStep(blocked .. " quests waiting, switching server")
+		return HopHiddenServer(blocked .. " quests waiting, switching server")
 	end
 	RunChefsKiss = function(arg)
 		local chefMissing = HiddenEvent.chefMissing
@@ -14270,7 +14302,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				HiddenModules.RegisterHit:FireServer(v12)
 			end
 			pcall(getgenv().ClickM1)
-			task.wait(0.35)
+			task.wait(0.2)
 			return "Break the lava fissures"
 		end)
 		local Fountain = CreateBossQuest("Fountain", "Fountain Wire Repair", "Fountain City", { "Cyborg" }, function()
@@ -14353,7 +14385,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			EquipHiddenWeapon("Melee")
 			HiddenModules.RegisterAttack:FireServer(0.3)
 			HiddenModules.RegisterHit:FireServer(goldenBell)
-			task.wait(1)
+			task.wait(0.6)
 			return "Ring the Golden Bell"
 		end)
 		local v9 = CreateBossQuest("Underwater City", "Pearl of the Deep", "Underwater City", { "Fishman Lord" }, function(arg)
@@ -14402,14 +14434,14 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				HiddenEvent.openedClams[v10] = tick()
 				HiddenEvent.arrived = nil
 				if response == "Black" then
-					task.wait(1.5)
+					task.wait(0.9)
 					for i_ = 1, 5 do
 						if arg:InvokeServer("ClaimPearl") == true then
 							HiddenEvent.awakened["Pearl of the Deep"] = tick()
 							HiddenNotify("Found the black pearl, the Fishman Lord awakens", nil, "found")
 							break
 						else
-							task.wait(1)
+							task.wait(0.6)
 						end
 					end
 				end
@@ -14489,7 +14521,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					end
 					leverPuzzle.pulled = 0
 				end
-				task.wait(0.4)
+				task.wait(0.25)
 			end
 			return "Solve the lever puzzle (" .. #leverPuzzle.known .. "/" .. #tbl10 .. ")"
 		end)
@@ -14589,7 +14621,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if tick() - (v11.initialized or 0) > 30 then
 					v11.initialized = tick()
 					arg:FireServer("Init")
-					task.wait(1)
+					task.wait(0.6)
 				end
 				local v12 = FindHiddenEnemyMatch({ "Megalo Guard", "Bouncer" }, Vector3.new(5277, 5, 743), 900)
 				if v12 then
@@ -14608,7 +14640,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 							arg:InvokeServer("ClaimCape")
 							HiddenEvent.checked = 0
 						end
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Hold to steal Don Megalo's coat"
 				end
@@ -14618,13 +14650,13 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if Key and not v11.hasKey then
 						if HiddenSettle(Key + Vector3.new(0, 3, 3), 8) then
 							v11.hasKey = arg:InvokeServer("TakeKey") == true
-							task.wait(1)
+							task.wait(0.6)
 						end
 						return "Find the cell key"
 					end
 					if HiddenSettle(MegaloGate + Vector3.new(0, 3, 4), 8) then
 						v11.gateOpen = arg:InvokeServer("Unlock") == true
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Unlock the tower gate"
 				end
@@ -14804,7 +14836,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						arg:FireServer("ClaimReward")
 						arg:FireServer("ExitTavern")
 						HiddenEvent.checked = 0
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Take the brew from the Bartender"
 				end
@@ -14817,10 +14849,10 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						arg:FireServer("BeginFight")
 					elseif v11.stage == "breach" then
 						arg:FireServer("TakeBreachSpot")
-						task.wait(0.6)
+						task.wait(0.35)
 						arg:FireServer("DoorsKicked")
 					end
-					task.wait(1)
+					task.wait(0.6)
 					return "Start the tavern brawl (" .. v11.stage .. ")"
 				end
 				for _, child in ipairs(workspace.Enemies:GetChildren()) do
@@ -14841,7 +14873,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				end
 				if HiddenSettle(position + Vector3.new(0, 3, 6), 10) then
 					arg:FireServer("Breach")
-					task.wait(2)
+					task.wait(1.2)
 				end
 				return "Breach the shaking tavern door"
 			end,
@@ -14869,7 +14901,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 							v11.chest = nil
 							HiddenEvent.checked = 0
 						end
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Claim the gang's treasure"
 				end
@@ -14896,7 +14928,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					end
 					if v12 then
 						HiddenGoTo(v12:GetPivot().Position + Vector3.new(0, 5, 0), 20)
-						task.wait(2)
+						task.wait(1.2)
 					end
 					return "Search the sewers"
 				end
@@ -14919,7 +14951,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						HoldHiddenPrompt(sewerEntrancePrompt)
 						local now = tick()
 						while true do local __brk = false repeat
-							task.wait(0.3)
+							task.wait(0.2)
 							if not (cranes and cranes:GetAttribute("SewerEntranceLifted") or tick() - now > 5) then
 								break
 							end
@@ -14974,18 +15006,18 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if flag then
 					v11.initialized = tick()
 					arg:FireServer("Initialize")
-					task.wait(1)
+					task.wait(0.6)
 				end
 				if v11.ownsHat or localPlayer.Backpack:FindFirstChild("Adventurer's Hat") or localPlayer.Character:FindFirstChild("Adventurer's Hat") then
 					v11.pickup = nil
 					if HiddenSettle((GetNpcPosition("Adventurer") or Vector3.new(-1680, 48, 175)) + Vector3.new(0, 1.5, 4), 8) then
 						arg:FireServer("ReturnHat")
-						task.wait(1)
+						task.wait(0.6)
 						if not arg.Completed then
 							pcall(TalkHiddenNpc, "Adventurer", { "Return the hat", "You're welcome." })
 						end
 						HiddenEvent.checked = 0
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Return the hat to the Adventurer"
 				end
@@ -15004,7 +15036,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						else
 							arg:FireServer("ClaimHat")
 						end
-						task.wait(1)
+						task.wait(0.6)
 					end
 					local flag2 = not adventurerSHat
 					if flag2 then
@@ -15035,7 +15067,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if HiddenGoTo(humanoidRootPart.Position + Vector3.new(0, 2, 4), 12) then
 						HiddenHold(humanoidRootPart.CFrame * CFrame.new(0, 2, 4))
 						EquipHiddenWeapon("Melee")
-						if os.clock() - (HiddenEvent.lastHit or 0) >= 0.4 then
+						if os.clock() - (HiddenEvent.lastHit or 0) >= 0.25 then
 							HiddenEvent.lastHit = os.clock()
 							HiddenModules.RegisterAttack:FireServer(0.3)
 							HiddenModules.RegisterHit:FireServer(humanoidRootPart, { { v12, humanoidRootPart } })
@@ -15094,7 +15126,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if arg:InvokeServer("Initialize") == true then
 					arg:InvokeServer("Complete")
 					HiddenEvent.checked = 0
-					task.wait(2)
+					task.wait(1.2)
 					return "Bend the light for the Water Kung Fu Teacher"
 				end
 				return "Waiting for the sealed door", true
@@ -15115,7 +15147,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if isBasePart and HiddenSettle(isBasePart.Position + Vector3.new(0, 3, 0), 9) then
 						arg:InvokeServer("OpenChest")
 						HiddenEvent.checked = 0
-						task.wait(2)
+						task.wait(1.2)
 					end
 					return "Open the cursed chest"
 				end
@@ -15195,7 +15227,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if angelicVaultChest and HiddenSettle(angelicVaultChest + Vector3.new(0, 3, 5), 10) then
 						arg:InvokeServer("TakeChest")
 						HiddenEvent.checked = 0
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Take the vault treasure"
 				end
@@ -15210,7 +15242,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if HiddenSettle(vault:GetPivot().Position + Vector3.new(0, 3, 6), 12) then
 						arg:InvokeServer("VaultCodes")
 						arg:InvokeServer("TryCode", v11.code)
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Open the Angelic Vault (" .. v11.code .. ")"
 				end
@@ -15219,14 +15251,14 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if HiddenSettle(skyInterior.Position + Vector3.new(0, 3, 3), 8) then
 						local response = arg:InvokeServer("ReadLetter")
 						v11.code = type(response) == "string" and response or nil
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Read the crumpled letter"
 				end
 				if v11.code and not v11.guards then
 					arg:FireServer("CutsceneDone")
 					arg:FireServer("GuardsOut")
-					task.wait(2)
+					task.wait(1.2)
 					return "Wait for the vault guards"
 				end
 				local secretDoor = skyCastle:FindFirstChild("SecretDoor")
@@ -15241,7 +15273,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					end
 					if v12 and HiddenSettle(v12.Position + Vector3.new(0, 0, 4), 10) then
 						arg:FireServer("BreakDoor")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Break the secret door"
 				end
@@ -15274,7 +15306,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						arg:FireServer("Collect")
 						v11.ready = nil
 						HiddenEvent.checked = 0
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Collect the Skylands treasure"
 				end
@@ -15306,7 +15338,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if flag then
 						v11.provoked = tick()
 						arg:FireServer("Provoke")
-						task.wait(1)
+						task.wait(0.6)
 						arg:FireServer("BeginFight")
 					end
 					return "Claim the chained chest"
@@ -15349,7 +15381,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						end
 						HiddenEvent.electro = nil
 						HiddenEvent.checked = 0
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Bring the Lightning Bolt to the Mad Scientist"
 				end
@@ -15357,7 +15389,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if HiddenSettle(vector + Vector3.new(0, 1.5, 4), 8) then
 						CommF:InvokeServer("AcceptElectroQuest")
 						HiddenEvent.electro = nil
-						task.wait(1)
+						task.wait(0.6)
 					end
 					return "Ask the Mad Scientist about Electric"
 				end
@@ -15422,7 +15454,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if arg.Progress == 1 then
 					if HiddenSettle(vector + Vector3.new(0, 1.5, 4), 8) then
 						arg:FireServer("Report")
-						task.wait(1.5)
+						task.wait(0.9)
 						HiddenEvent.checked = 0
 					end
 					return "Report to the Emperor"
@@ -15435,7 +15467,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if not arg.Active then
 					if HiddenSettle(vector + Vector3.new(0, 1.5, 4), 8) then
 						arg:FireServer("Interact")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Accept the Emperor's challenge"
 				end
@@ -15512,7 +15544,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 								if not EquipHiddenWeapon(v12) then
 									return "Need a " .. v12 .. " weapon", true
 								end
-								if os.clock() - (HiddenEvent.lastHit or 0) >= 0.6 then
+								if os.clock() - (HiddenEvent.lastHit or 0) >= 0.4 then
 									HiddenEvent.lastHit = os.clock()
 									HiddenModules.RegisterAttack:FireServer(0.3)
 									HiddenModules.RegisterHit:FireServer(podiumTouchBox)
@@ -15559,7 +15591,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if flag then
 					v11.time = tick()
 					arg:FireServer("Init")
-					task.wait(1.5)
+					task.wait(0.9)
 					return "Check the flagpole"
 				end
 				if v11.hasRope and v11.flag then
@@ -15574,13 +15606,13 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					local Parlus = GetNpcPosition("Parlus")
 					if Parlus and HiddenSettle(Parlus + Vector3.new(0, 1.5, 3), 8) then
 						arg:FireServer("Start")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Talk to Parlus"
 				end
 				if HiddenSettle(v11.rope + Vector3.new(0, 3, 0), 6) then
 					arg:FireServer("TakeRope")
-					task.wait(1.5)
+					task.wait(0.9)
 					v11.time = nil
 				end
 				return "Take the hidden rope"
@@ -15628,7 +15660,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						if type(v12) == "number" then
 							earlyAccess.stage = v12
 						end
-						task.wait(0.5)
+						task.wait(0.3)
 					end
 					earlyAccess.time = 0
 				end
@@ -15708,7 +15740,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if experiencedCaptain and HiddenSettle(experiencedCaptain:GetPivot().Position + Vector3.new(0, 1.5, 4), 10) then
 					arg:InvokeServer("AdvanceIntroduction")
 					HiddenEvent.lookout = nil
-					task.wait(1)
+					task.wait(0.6)
 				end
 				return "Talk to Experienced Captain (" .. (progress.IntroVisits or 0) .. "/3)"
 			end,
@@ -15734,7 +15766,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if flag then
 					v11.initialized = tick()
 					arg:FireServer("Initialize")
-					task.wait(1.5)
+					task.wait(0.9)
 					return "Read treasure map state"
 				end
 				if v11.stage == "Tree" then
@@ -15747,14 +15779,14 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if v11.stage == "Pickup" and v11.pickup then
 					if HiddenSettle(v11.pickup + Vector3.new(0, 2, 0), 6) then
 						arg:FireServer("PickupMap")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Pick up Treasure Map"
 				end
 				if v11.stage == "Map" and v11.piece then
 					if HiddenSettle(v11.piece + Vector3.new(0, 2, 0), 6) then
 						arg:FireServer("CollectCheckpoint")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Collect broken map piece"
 				end
@@ -15773,7 +15805,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					local openPrompt = persistentParts and persistentParts:FindFirstChild("OpenPrompt", true)
 					if openPrompt and HiddenSettle(openPrompt.Parent.Position + Vector3.new(0, 2, 3), 6) then
 						fireproximityprompt(openPrompt)
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Open Buried Treasure"
 				end
@@ -15812,7 +15844,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if v11 and not HiddenEvent.windmill.cut["Rope" .. i_] and v11.Transparency < 1 then
 						if localPlayer:DistanceFromCharacter(v11.Position) > 12 then
 							HiddenMove(v11.CFrame * CFrame.new(0, 0, 5))
-						elseif os.clock() - (HiddenEvent.lastHit or 0) >= 0.6 then
+						elseif os.clock() - (HiddenEvent.lastHit or 0) >= 0.4 then
 							HiddenEvent.lastHit = os.clock()
 							HiddenModules.RegisterAttack:FireServer(0.3)
 							HiddenModules.RegisterHit:FireServer(v11)
@@ -15842,7 +15874,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						end
 					end)
 					arg:FireServer("Initialize")
-					task.wait(2)
+					task.wait(1.2)
 					if v11.Connected then
 						v11:Disconnect()
 					end
@@ -15853,21 +15885,21 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 				if not grapplingHook then
 					if HiddenSettle(zipline.pickup + Vector3.new(0, 2, 0), 6) then
 						arg:FireServer("PickupTool")
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Pick up grappling hook"
 				end
 				if HiddenSettle(zipline.source + Vector3.new(0, 4, 0), 6) then
 					if grapplingHook.Parent ~= character then
 						character.Humanoid:EquipTool(grapplingHook)
-						task.wait(0.5)
+						task.wait(0.3)
 					end
 					local position = character.HumanoidRootPart.Position
 					local target = zipline.target
 					local v11 = require(ReplicatedStorage.Util.Trajectory).getArcAim(position, target)
 					arg:InvokeServer("Throw", "Grappling Hook", v11)
 					HiddenEvent.checked = 0
-					task.wait(2)
+					task.wait(1.2)
 				end
 				return "Throw hook to the zipline"
 			end,
@@ -15902,7 +15934,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					if hasan then
 						arg:FireServer("Interact")
 						HiddenEvent.checked = 0
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Talk to Hasan"
 				end
@@ -15936,7 +15968,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 						arg:FireServer("Interact")
 						HiddenEvent.checked = 0
 						HiddenEvent.hasanTries = (HiddenEvent.hasanTries or 0) + 1
-						task.wait(1.5)
+						task.wait(0.9)
 					end
 					return "Talk to Hasan to claim the reward"
 				end
@@ -15953,7 +15985,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					end
 					HiddenRelease()
 					StopTweenNow()
-					task.wait(1.5)
+					task.wait(0.9)
 					HiddenEvent.hasanEntering = tick()
 					localPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(rescueHasan.Position + Vector3.new(0, 4, 0))
 				end
@@ -16352,6 +16384,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 	AutoHiddenEvent = function()
 		WatchHiddenAnnouncements()
 		LoadHiddenSkip()
+		HiddenEvent.joinedAt = HiddenEvent.joinedAt or tick()
 		local v6 = GetHiddenProgress()
 		SweepHiddenRemote(v6)
 		if ClaimHiddenReward() then
@@ -16478,6 +16511,9 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 					break
 				end
 				if HiddenEvent.current ~= v8.Name then
+					if TryHopBlockedQuests(v6) then
+						return
+					end
 					HiddenEvent.current = v8.Name
 					HiddenEvent.currentIsland = v8.Island
 					HiddenEvent.waitingSince = nil
@@ -16560,6 +16596,9 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			end
 		until true end
 		HiddenEvent.current = nil
+		if n > 0 and TryHopBlockedQuests(v6) then
+			return
+		end
 		if n == 0 and HiddenEvent.only then
 			SetHiddenStep("Targeted quest finished")
 			HiddenEvent.checked = 0
@@ -16641,7 +16680,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		SetHiddenStep("Waiting " .. n .. " quests" .. (v8 and " (next check in " .. math.ceil(v8 - tick()) .. "s)" or "") .. ": " .. table.concat(tbl12, ", "))
 	end
 	task.spawn(function()
-		while task.wait(1) do
+		while task.wait(0.6) do
 			pcall(function()
 				if not SeaOnly(StatusHiddenQuest, "Title Quest", { 1 }) then
 					SeaOnly(StatusHiddenStep, "Doing Quest", { 1 })
@@ -16676,7 +16715,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 	end)
 HiddenEventSection.CreateToggle({
 	Title = "Hop Server For Secret Quest",
-	Desc = "Hop khi không có quest / giờ chết",
+	Desc = "Hop khi có hơn 5 quest phải chờ",
 	Default = Settings["Hop Server For Secret Quest"] or false,
 }, function(v)
 	SaveSettings("Hop Server For Secret Quest", v)
