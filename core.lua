@@ -5806,10 +5806,10 @@ local function B(Z, C, J, F, skipBoat)
 	C = CFrame.new(C.Position) * (Z.CFrame - Z.CFrame.Position)
 	k.LastTP, k.LastCF = tick(), C
 	local dist = (C.Position - Z.Position).Magnitude
-	if dist <= 350 then
-		J = 350
-	end
-	if dist <= F then
+	-- Chi teleport khi CHUA tween ma dich da trong 200 stud.
+	-- Dang tween thi khong teleport, vao trong 200 stud thi tang toc len 500.
+	local tweening = TweenManager.currentTween ~= nil and TweenManager.currentPart == Z
+	if dist <= F or (not tweening and dist <= 200) then
 		TweenManager.CancelTweenOnly()
 		I()
 		Z.CFrame = C
@@ -5819,17 +5819,31 @@ local function B(Z, C, J, F, skipBoat)
 	end
 	I()
 	getgenv().noclip = true
-	local tw = TweenManager.PlayTween(
-		Z,
-		TweenInfo.new(math.max(dist / J, 0.05), Enum.EasingStyle.Linear, Enum.EasingDirection.InOut),
-		{ CFrame = C },
-		{ TargetEpsilon = math.max(F, 6) }
-	)
+	if dist <= 200 then
+		J = math.max(J, 500)
+	end
+	local function play(speed)
+		return TweenManager.PlayTween(
+			Z,
+			TweenInfo.new(math.max((C.Position - Z.Position).Magnitude / speed, 0.05), Enum.EasingStyle.Linear, Enum.EasingDirection.InOut),
+			{ CFrame = C },
+			{ TargetEpsilon = math.max(F, 6) }
+		)
+	end
+	local tw = play(J)
 	if tw and TweenManager.__keepFor ~= tw then
 		TweenManager.__keepFor = tw
 		task.spawn(function()
-			while TweenManager.currentTween == tw do
+			local cur, fast = tw, J >= 500
+			while TweenManager.currentTween == cur do
 				I()
+				-- tween dang chay vao vung 200 stud: phat lai tu vi tri hien tai voi speed 500
+				if not fast and (C.Position - Z.Position).Magnitude <= 200 then
+					fast = true
+					TweenManager.CancelTweenOnly()
+					cur = play(500)
+					TweenManager.__keepFor = cur
+				end
 				task.wait(0.1)
 			end
 			pcall(function()
@@ -5843,53 +5857,61 @@ end
 getgenv().BoatTween = (function()
 	local BOAT_NAME = "Dinghy"
 	local DEALER_KEY = "Boat Dealer"
-	local DISMOUNT_DIST = 500
+	local DISMOUNT_DIST = 350
 	local DEALER_SKIP_DIST = 1000
-	local REUSE_DIST = 300
-	local ARRIVE_DIST = 450
-	local BOAT_TWEEN_Y = 150
+	local REUSE_DIST = 500
+	local DEALER_RANGE = 500
+	local ARRIVE_DIST = 300
+	local BOAT_TWEEN_Y = 100
+	local NOBOAT_SEC = 20
 	local lp = game:GetService("Players").LocalPlayer
 	local RS = game:GetService("ReplicatedStorage")
 	local VIM = game:GetService("VirtualInputManager")
-	local st = { busy = false, session = nil, riding = false, seaY = nil, cool = 0, drive = 0, sitUntil = 0, dealers = {}, scanAt = 0 }
+	local st = { busy = false, session = nil, riding = false, seaY = nil, cool = 0, drive = 0, sitUntil = 0, dealers = {}, scanAt = 0, noBoatUntil = 0, noBoatTarget = nil }
 	local M = {}
+	local lastWhy = 0
+	local function why(msg)
+		if tick() - lastWhy > 5 then
+			lastWhy = tick()
+			warn("[BoatTween] bo qua: " .. msg)
+		end
+	end
 	local function flat(a, b)
 		return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 	end
 	local function zoneOk(p)
 		return p.Y > -100 and p.Y < 1500 and p.X < 40000
 	end
+	-- Chi tinh workspace.NPCs["Boat Dealer"] (NPC chi ton tai khi dang stream gan player)
 	local function scanDealers()
 		if tick() < st.scanAt then
 			return st.dealers
 		end
-		st.scanAt = tick() + 3
+		st.scanAt = tick() + 0.5
 		local list = {}
-		for _, folder in ipairs({ workspace:FindFirstChild("NPCs"), RS:FindFirstChild("NPCs") }) do
-			if folder then
-				for _, n in ipairs(folder:GetChildren()) do
-					if n.Name:find(DEALER_KEY, 1, true) and not n.Name:find("Luxury", 1, true) then
-						local ok, pos = pcall(function()
-							local r = n:FindFirstChild("HumanoidRootPart")
-							return r and r.Position or n:GetPivot().Position
-						end)
-						if ok and pos then
-							list[#list + 1] = pos
-						end
+		local folder = workspace:FindFirstChild("NPCs")
+		if folder then
+			for _, n in ipairs(folder:GetChildren()) do
+				if n.Name == DEALER_KEY then
+					local ok, pos = pcall(function()
+						local r = n:FindFirstChild("HumanoidRootPart")
+						return r and r.Position or n:GetPivot().Position
+					end)
+					if ok and pos then
+						list[#list + 1] = pos
 					end
 				end
 			end
 		end
-		if #list > 0 then
-			st.dealers = list
-		end
-		return st.dealers
+		st.dealers = list
+		return list
 	end
+	-- Dealer gan nhat trong DEALER_RANGE quanh pos, khong co thi nil
 	local function nearestDealer(pos)
 		local best, bd
 		for _, d in ipairs(scanDealers()) do
 			local m = (d - pos).Magnitude
-			if not bd or m < bd then
+			if m <= DEALER_RANGE and (not bd or m < bd) then
 				best, bd = d, m
 			end
 		end
@@ -5942,6 +5964,15 @@ getgenv().BoatTween = (function()
 	local function dismount(hum, hrp)
 		cancelBoat()
 		clearSession()
+		-- chan humanoid tu ngoi lai thuyen (bi giat lai / cham seat) trong luc roi xuong
+		pcall(function()
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+		end)
+		task.delay(4, function()
+			pcall(function()
+				hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+			end)
+		end)
 		pcall(function()
 			VIM:SendKeyEvent(true, "Space", false, game)
 			task.wait()
@@ -6013,6 +6044,7 @@ getgenv().BoatTween = (function()
 			TweenManager.CancelTweenOnly()
 			if flat(seat.Position, tpos) <= DISMOUNT_DIST or not zoneOk(tpos) then
 				st.busy = true
+				st.noBoatUntil, st.noBoatTarget = tick() + NOBOAT_SEC, tpos
 				pcall(dismount, hum, hrp)
 				st.busy = false
 				return true
@@ -6048,29 +6080,36 @@ getgenv().BoatTween = (function()
 			clearSession()
 			return false
 		end
-		if tick() < st.cool or not zoneOk(hp) or not zoneOk(tpos) or nearAnyBoat(tpos) then
+		if tick() < st.cool then
+			why("dang cooldown " .. math.ceil(st.cool - tick()) .. "s")
+			return false
+		end
+		-- vua nhay xuong thuyen de toi dich nay: khong ngoi lai / mua lai, tween thuong
+		if st.noBoatTarget and tick() < st.noBoatUntil and flat(tpos, st.noBoatTarget) <= 300 then
+			return false
+		end
+		if not zoneOk(hp) or not zoneOk(tpos) then
+			why("ngoai vung cho phep (Y/X)")
+			return false
+		end
+		if nearAnyBoat(tpos) then
+			why("co thuyen gan dich")
 			return false
 		end
 		local pspeed = math.max(tonumber(Settings["Speed Tween "]) or 190, 1)
-		local bspeed = math.max(tonumber(Settings["Value Speed Tween Boat"]) or 280, 1)
 		local boat = st.session or myBoat(hp, REUSE_DIST)
 		local bseat = boat and boat:FindFirstChild("VehicleSeat")
 		local dealer
 		if not bseat then
 			boat = nil
 			dealer = nearestDealer(hp)
-			if not dealer or flat(dealer, tpos) <= DEALER_SKIP_DIST then
+			if not dealer then
+				-- khong co thuyen, khong co dealer trong 500 stud: tween thang toi dich
+				-- (moi lan Hook chay lai se check tiep, thay dealer thi chuyen sang mua)
 				return false
 			end
-		end
-		if not st.session then
-			local pick = bseat and bseat.Position or dealer
-			local tDirect = flat(hp, tpos) / pspeed
-			local tBoat = flat(hp, pick) / pspeed
-				+ (bseat and 0 or 4)
-				+ math.max(flat(pick, tpos) - DISMOUNT_DIST, 0) / bspeed
-				+ DISMOUNT_DIST / pspeed
-			if tBoat >= tDirect then
+			if flat(dealer, tpos) <= DEALER_SKIP_DIST then
+				why("dich trong " .. DEALER_SKIP_DIST .. " stud cua dealer")
 				return false
 			end
 		end
@@ -8293,7 +8332,7 @@ function __BringPullStep(dt)
 	for mob, d in pairs(__BringPull) do
 		local mobRoot = mob and mob.Parent and mob:FindFirstChild("HumanoidRootPart")
 		local mobHum = mob and mob.Parent and mob:FindFirstChildOfClass("Humanoid")
-		if not mobRoot or not mobHum or mobHum.Health <= 0 or now - d.t > 0.3 or not Settings["Bring Mob"] then
+		if not mobRoot or not mobHum or mobHum.Health <= 0 or now - d.t > 0.3 or not Settings["Bring Mob"] or Settings["Auto Attack Dungeon"] then
 			__BringPull[mob] = nil
 		elseif __BringBlock[mob] then
 			__BringPull[mob] = nil
@@ -8342,7 +8381,8 @@ getgenv().__BF_BringConn = (getgenv().__BF_Track or function(c) return c end)(
 	end)
 )
 function BringMob(Q)
-	if not Settings["Bring Mob"] or not Q or not Q.Parent then
+	-- Farm dungeon: toggle Bring Mob van giu nguyen nhung khong chay logic bring
+	if not Settings["Bring Mob"] or Settings["Auto Attack Dungeon"] or not Q or not Q.Parent then
 		return
 	end
 	local root = Q:FindFirstChild("HumanoidRootPart")
@@ -8981,7 +9021,7 @@ SettingFarmMainSection.CreateToggle(
 SettingFarmMainSection.CreateToggle(
 	{
 		Title = "Use Boat Tween",
-		Desc = "Tween xa: mua Dinghy o Boat Dealer gan nhat, tween thang thuyen toi gan dich (khong co dinh Y) roi nhay xuong khi cach dich 500 stud. Toc do thuyen = Value Speed Tween Boat",
+		Desc = "Tween xa: mua Dinghy o Boat Dealer gan nhat, tween thang thuyen toi gan dich (khong co dinh Y) roi nhay xuong khi cach dich 350 stud (thuyen chay o Y 100). Toc do thuyen = Value Speed Tween Boat",
 		Default = Settings["Use Boat Tween"] ~= false,
 	},
 	function(I)
@@ -19887,25 +19927,31 @@ DungeonSection.CreateDropdown(
 	end
 )
 local function ClickCardButton(btn)
-	if not btn or not btn.Parent then
+	if not btn or not btn.Parent or not btn:IsA("GuiButton") then
 		return false
 	end
 	local size = btn.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
 		return false
 	end
+	-- Chon bang GuiService.SelectedObject + phim Return (nhu chon phe):
+	-- khong phu thuoc toa do chuot nen UI/vat chan o tren van pick duoc
+	local gs = game:GetService("GuiService")
 	local vim = game:GetService("VirtualInputManager")
-	local pos = btn.AbsolutePosition + size / 2
-	local sg = btn:FindFirstAncestorWhichIsA("ScreenGui")
-	if sg and not sg.IgnoreGuiInset then
-		pos = pos + game:GetService("GuiService"):GetGuiInset()
-	end
 	local ok = pcall(function()
-		vim:SendMouseMoveEvent(pos.X, pos.Y, game)
+		btn.Selectable = true
+		gs.SelectedObject = btn
 		task.wait(0.05)
-		vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 1)
-		task.wait(0.05)
-		vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 1)
+		vim:SendKeyEvent(true, "Return", false, btn)
+		task.wait(0.03)
+		vim:SendKeyEvent(false, "Return", false, btn)
+		task.wait(0.1)
+	end)
+	-- bo khung chon mau xanh
+	pcall(function()
+		if gs.SelectedObject == btn then
+			gs.SelectedObject = nil
+		end
 	end)
 	return ok
 end
@@ -20080,7 +20126,6 @@ DungeonSection.CreateToggle(
 								ClickM1Dungeon(l)
 							end
 							sizepart(l)
-							BringMob(l)
 							if E == "Blox Fruit" then
 								toTarget(FarmCF(l.HumanoidRootPart, FruitFarmY()))
 							else
