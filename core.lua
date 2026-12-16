@@ -19,7 +19,7 @@ do
 		"LoadScript", "LoadScriptJob", "LoadScriptAt", "__BF_LOADED", "__BF_RESULT", "TopiHub", "QuestTrainer",
 		"QuestHunterDragon", "QuestDraco", "KilledTerroshark", "DesIdk", "DesIdk2", "DaBringMob", "KillMobRaid",
 		"GoCollectChest", "PathSeaBeast", "PathTerrorshark", "PathSpinBoat", "AimPos", "noclip",
-		"BuddhaRemoteHold", "Sky3Climbing", "FarmingTabActive", "DodgeSkillMobActive", "DodgeCakePrinceMob",
+		"BuddhaRemoteHold", "Sky3Climbing", "FarmingTabActive", "DodgeSkillMobActive", "DodgeCakePrinceMob", "DodgeTero", "DodgeTeroDown",
 		"RepairShipHoldUntil", "ReadyToDodge", "Doding", "__BF_TELEPORTING",
 	}
 	local function destroyGuis()
@@ -1436,13 +1436,6 @@ local A = (function()
 					Duration = 5,
 				})
 			end)
-			pcall(function()
-				Library:Notify({
-					Title = "Update",
-					Content = "Add Toggle buddha farming (Tab Farming).\nAdd label Ken Level [FarmObservation] (Tab Farming Other).\nAdd shoot all Gun aura (only Mastery Farm)\nAdd Toggle kill aura raid [only 4-5].",
-					Duration = 10,
-				})
-			end)
 		end)
 		local main = {}
 		function main.CreatePage(s)
@@ -1500,14 +1493,19 @@ getgenv().TopiTranslator = (function()
 			if type(k) == "string" and type(v) == "string" and v ~= "" and k:sub(1, 1) ~= "_" then
 				if k:find("{}", 1, true) then
 					local pat = "^" .. (escape(k):gsub("{}", "(.-)")) .. "$"
-					patterns[#patterns + 1] = { pat = pat, to = v }
+					patterns[#patterns + 1] = { pat = pat, to = v, len = #(k:gsub("{}", "")) }
 				else
 					exact[k] = v
 				end
 			end
 		end
+		-- mau cu the (dai hon) duoc thu truoc
+		table.sort(patterns, function(x, y)
+			return x.len > y.len
+		end)
 	end
-	local function translate(text)
+	local translate
+	function translate(text)
 		if exact[text] then
 			return exact[text]
 		end
@@ -1517,9 +1515,15 @@ getgenv().TopiTranslator = (function()
 				local i = 0
 				return (p.to:gsub("{}", function()
 					i = i + 1
-					return caps[i] or ""
+					return caps[i] and (translate(caps[i]) or caps[i]) or ""
 				end))
 			end
+		end
+		-- dang "Ten: noi dung": dich phan noi dung
+		local head, tail = text:match("^(.-: )(.+)$")
+		local r = tail and translate(tail)
+		if r then
+			return head .. r
 		end
 	end
 	local function lookup(text)
@@ -4101,9 +4105,9 @@ spawn(function()
 				end
 			end
 			if DetectEliteHunter() then
-				StatusEliteHunter.SetText("Elite Hunter: Yes")
+				StatusEliteHunter.SetText("Elite Hunter: ✅")
 			else
-				StatusEliteHunter.SetText("Elite Hunter: No")
+				StatusEliteHunter.SetText("Elite Hunter: ❌")
 			end
 			if game.PlaceId == getgenv().CheckPlaceId then
 				K = 0
@@ -4132,19 +4136,19 @@ spawn(function()
 			StatusKatakuri.SetText("Cake Prince: " .. string.gsub(E, "%D", "") .. " Mobs")
 			Statusspy.SetText("Leviathan: " .. StatusCheckLeviathan())
 			if workspace.Map:FindFirstChild("MysticIsland") then
-				StatusMirage.SetText("Mirage Island: Yes")
+				StatusMirage.SetText("Mirage Island: ✅")
 			else
-				StatusMirage.SetText("Mirage Island: No")
+				StatusMirage.SetText("Mirage Island: ❌")
 			end
 			if not workspace.Map:FindFirstChild("PrehistoricIsland") then
-				StatusPrehistoricIsland.SetText("Prehistoric Island: No")
+				StatusPrehistoricIsland.SetText("Prehistoric Island: ❌")
 			else
-				StatusPrehistoricIsland.SetText("Prehistoric Island: Yes")
+				StatusPrehistoricIsland.SetText("Prehistoric Island: ✅")
 			end
 			if not workspace._WorldOrigin.Locations:FindFirstChild("Frozen Dimension") then
-				StatusFrozenDimension.SetText("Frozen Dimension: No")
+				StatusFrozenDimension.SetText("Frozen Dimension: ❌")
 			else
-				StatusFrozenDimension.SetText("Frozen Dimension: Yes")
+				StatusFrozenDimension.SetText("Frozen Dimension: ✅")
 			end
 			StatusGear.SetText("Ancient One: " .. CheckAcientOneStatus())
 			if getgenv().StatusGearDraco then
@@ -7076,6 +7080,23 @@ function toTarget(P, e)
 			end
 		end
 	end
+	-- Ne skill Terrorshark: teleport thang len / xuong, khong tween
+	if not G and (getgenv().DodgeTero or getgenv().DodgeTeroDown) then
+		local cf = P
+		if getgenv().DodgeTero then
+			cf = P * CFrame.new(0, 200, 0)
+		else
+			getgenv().DodgeTeroDown = false
+		end
+		-- muc tieu qua xa thi de tween binh thuong
+		if (cf.Position - H.Position).Magnitude <= 500 then
+			TweenManager.CancelTweenOnly()
+			H.CFrame = cf
+			H.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+			H.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+			return
+		end
+	end
 	if Y < (e and 8 or 100) and not G and not ReadyToDodge then
 		getgenv().DodgeDescend = false
 	end
@@ -8839,7 +8860,9 @@ SettingFarmMainSection.CreateToggle(
 	end
 )
 game:GetService("Workspace").Enemies.DescendantAdded:Connect(function(descendant)
-	local flag = Settings["Auto Dodge Skill Mobs"] and AttackingMob and AttackingMob.Parent and not Doding
+	-- Cake Prince (Katakuri) luon ne, khong can bat "Auto Dodge Skill Mobs"
+	local flag = AttackingMob and AttackingMob.Parent and not Doding
+		and (AttackingMob.Name == "Cake Prince" or Settings["Auto Dodge Skill Mobs"])
 	if flag then
 		flag = descendant.Name == "BodyGyro" or descendant.Name == "BodyPosition" or descendant.Name == "KiBlastFireShort"
 	end
@@ -20240,10 +20263,12 @@ game.workspace._WorldOrigin.ChildAdded:Connect(function(y)
 		if
 			y:IsA("Part")
 			and (y.Name == "SharkSplash" or y.Name == "ChargeUp")
+			and getgenv().PathTerrorshark:FindFirstChild("HumanoidRootPart")
 			and (getgenv().PathTerrorshark.HumanoidRootPart.Position - y.Position).Magnitude < 20
 		then
 			getgenv().Doding = true
 			getgenv().ReadyToDodge = true
+			getgenv().DodgeTero = true
 			local P = tick()
 			repeat
 				wait(0.2)
@@ -20251,6 +20276,8 @@ game.workspace._WorldOrigin.ChildAdded:Connect(function(y)
 			if tick() - P < 1 then
 				wait(2.5)
 			end
+			getgenv().DodgeTero = false
+			getgenv().DodgeTeroDown = true
 			getgenv().Doding = false
 			getgenv().ReadyToDodge = false
 		end
@@ -20258,7 +20285,27 @@ game.workspace._WorldOrigin.ChildAdded:Connect(function(y)
 end)
 getgenv().PosDodgeskill = 0
 function AddAnimationSeabeastPlayed(y)
-	getgenv().PathAnimationSeabit = y.Humanoid.AnimationPlayed:Connect(function(y)
+	-- SeaBeast khong co Humanoid: tim Animator (hoac AnimationController), cho toi da 5s
+	local source
+	local start = tick()
+	repeat
+		if not y or not y.Parent then
+			return
+		end
+		source = y:FindFirstChildWhichIsA("Animator", true)
+			or y:FindFirstChildWhichIsA("Humanoid")
+			or y:FindFirstChildWhichIsA("AnimationController", true)
+		if not source then
+			task.wait(0.2)
+		end
+	until source or tick() - start > 5
+	if not source or getgenv().PathSeaBeast ~= y then
+		return
+	end
+	if getgenv().PathAnimationSeabit then
+		getgenv().PathAnimationSeabit:Disconnect()
+	end
+	getgenv().PathAnimationSeabit = source.AnimationPlayed:Connect(function(y)
 		if table.find(l, tostring(y.Animation.AnimationId)) then
 			getgenv().PosDodgeskill = 0
 			if tostring(y.Animation.AnimationId) == "rbxassetid://8708222556" then
@@ -21325,6 +21372,7 @@ function AutoSeabeast()
 			or b:FindFirstChildWhichIsA("Humanoid") and b.Humanoid.Health == 0
 			or not StackFarmOther
 			or SeaBeastShouldLeave(b)
+			or (b.Name == "Terrorshark" and not b:FindFirstChild("HumanoidRootPart"))
 	end
 end
 FarmingSeaEventSection = SeaEventTab.CreateSection("Farming")
@@ -22083,6 +22131,7 @@ function DestroyIDK()
 				or not Settings["Auto Destroy IDK"]
 				or s:FindFirstChild("Health") and s.Health.Value == 0
 				or s:FindFirstChildWhichIsA("Humanoid") and s.Humanoid.Health == 0
+				or (s.Name == "Terrorshark" and not s:FindFirstChild("HumanoidRootPart"))
 			getgenv().DesIdk = false
 		end
 	elseif getgenv().WebhookIDK and Settings["Webhook Destroy IDK"] then
