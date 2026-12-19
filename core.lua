@@ -506,11 +506,11 @@ function TRexAuraOn()
 	return Settings ~= nil and Settings["Aura T-rex"] == true
 end
 function FruitFarmY()
-	return 20
+	return 15
 end
 function BuddhaFarmY()
 	if TRexAuraOn() then
-		return 20
+		return 15
 	end
 	local ch = t and (workspace:FindFirstChild("Characters") and workspace.Characters:FindFirstChild(t.Name) or t.Character)
 	if ch then
