@@ -19,7 +19,7 @@ do
 		"LoadScript", "LoadScriptJob", "LoadScriptAt", "__BF_LOADED", "__BF_RESULT", "TopiHub", "QuestTrainer",
 		"QuestHunterDragon", "QuestDraco", "KilledTerroshark", "DesIdk", "DesIdk2", "DaBringMob", "KillMobRaid",
 		"GoCollectChest", "PathSeaBeast", "PathTerrorshark", "PathSpinBoat", "AimPos", "noclip",
-		"BuddhaRemoteHold", "Sky3Climbing", "FarmingTabActive", "DodgeSkillMobActive", "DodgeCakePrinceMob", "DodgeTero", "DodgeTeroDown",
+		"BuddhaRemoteHold", "Sky3Climbing", "FarmingTabActive", "DodgeSkillMobActive", "DodgeAnchor", "DodgeCakePrinceMob", "DodgeTero", "DodgeTeroDown",
 		"RepairShipHoldUntil", "ReadyToDodge", "Doding", "__BF_TELEPORTING",
 	}
 	local function destroyGuis()
@@ -505,11 +505,19 @@ end
 function TRexAuraOn()
 	return Settings ~= nil and Settings["Aura T-rex"] == true
 end
+-- Ice / Light khong can ha Y xuong 15, dung Y farm binh thuong
+function IsIceLightFruit()
+	local ok, name = pcall(NameWeapon, "Blox Fruit")
+	return ok and (name == "Ice-Ice" or name == "Light-Light")
+end
 function FruitFarmY()
+	if IsIceLightFruit() then
+		return BuddhaFarmY()
+	end
 	return 15
 end
 function BuddhaFarmY()
-	if TRexAuraOn() then
+	if TRexAuraOn() and not IsIceLightFruit() then
 		return 15
 	end
 	local ch = t and (workspace:FindFirstChild("Characters") and workspace.Characters:FindFirstChild(t.Name) or t.Character)
@@ -6169,6 +6177,8 @@ do
 		SKY3_Y = 4000,
 		UNDER_X = 40000,
 		CLOUD_REACH = 10,
+		CLOUD_CENTER = Vector3.new(-4208, 1093, -373),
+		CLOUD_RADIUS = 50,
 		CLOUD_ENTRANCE_POS = Vector3.new(-6023.57666015625, 5469.7197265625, 2203.308349609375),
 		CLOUD_SKIP_TIME = 2,
 		CLOUD_INTERVAL = 0.03,
@@ -6254,7 +6264,7 @@ do
 		for _, obj in ipairs(sky:GetDescendants()) do
 			if obj.Name:lower() == "cloud" and cloudAlive(obj) then
 				local pos = cloudPos(obj)
-				if pos then
+				if pos and (pos - CFG.CLOUD_CENTER).Magnitude <= CFG.CLOUD_RADIUS then
 					local d = (pos - hrp.Position).Magnitude
 					if not anyD or d < anyD then
 						anyBest, anyD = obj, d
@@ -7386,21 +7396,37 @@ function toTarget(P, e)
 		H.CFrame = H.CFrame * CFrame.new(0, 20, 0)
 	end
 	if ReadyToDodge and getgenv().DodgeSkillMobActive and not G then
-		getgenv().DodgeDescend = true
-		local dodgeOffsetY = 200
-		local mobHRP = AttackingMob and AttackingMob.Parent and AttackingMob:FindFirstChild("HumanoidRootPart")
-		local basePos = mobHRP and mobHRP.Position or P.Position
-		local dodgePos = Vector3.new(basePos.X, basePos.Y + dodgeOffsetY, basePos.Z)
-		local dodgeCF = CFrame.new(dodgePos) * (H.CFrame - H.CFrame.Position)
-		if (dodgePos - H.Position).Magnitude < 3 then
-			TweenManager.CancelTweenOnly()
-			H.CFrame = dodgeCF
-			H.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-			H.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-			return
+		-- Ne skill mob: giu X/Z cua player luc bat dau ne, teleport thang len Y + 200, khong bam theo mob
+		getgenv().DodgeDescend = false
+		local anchor = getgenv().DodgeAnchor
+		if not anchor then
+			anchor = H.Position
+			getgenv().DodgeAnchor = anchor
 		end
-		B(H, dodgeCF, 1000)
+		local dodgeCF = CFrame.new(anchor.X, anchor.Y + 200, anchor.Z) * (H.CFrame - H.CFrame.Position)
+		TweenManager.CancelTweenOnly()
+		H.CFrame = dodgeCF
+		H.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+		H.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
 		return
+	end
+	do
+		-- Mob xong skill: teleport xuong Y farm, giu nguyen X/Z, lan goi sau moi bay theo mob
+		local anchor = getgenv().DodgeAnchor
+		if anchor and not ReadyToDodge then
+			getgenv().DodgeAnchor = nil
+			getgenv().DodgeDescend = false
+			if not G then
+				local flat = Vector3.new(anchor.X - P.Position.X, 0, anchor.Z - P.Position.Z).Magnitude
+				if flat <= 300 then
+					TweenManager.CancelTweenOnly()
+					H.CFrame = CFrame.new(anchor.X, P.Position.Y, anchor.Z) * (H.CFrame - H.CFrame.Position)
+					H.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+					H.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+					return
+				end
+			end
+		end
 	end
 	Z = CFrame.new()
 	Z = (function() if ReadyToDodge then return (CFrame.new(0, 200, 0)) else return (function() if G then return (CFrame.new(0, Settings["Distance Teleport Y"] or 800, 0)) else return Z end end)() end end)()
@@ -7662,6 +7688,78 @@ v_u_50 = nil
 v_u_51 = 1
 v_u_52 = time
 v_u_53 = v_u_52()
+local iceLightNet
+local function getIceLightNet()
+	if iceLightNet then
+		return iceLightNet
+	end
+	local ok, res = pcall(function()
+		local mods = game:GetService("ReplicatedStorage"):WaitForChild("Modules", 3)
+		local net = mods and mods:WaitForChild("Net", 3)
+		if not net then
+			return nil
+		end
+		return { ra = net:WaitForChild("RE/RegisterAttack", 3), rh = net:WaitForChild("RE/RegisterHit", 3) }
+	end)
+	if ok and res and res.ra and res.rh then
+		iceLightNet = res
+	end
+	return iceLightNet
+end
+-- Attack cho Ice / Light: RegisterAttack(0) + RegisterHit(firstPart, hitList, id)
+-- target: model mob (hoac BasePart neu targetIsPart); them cac mob song trong range quanh player
+getgenv().IceLightAttack = function(target, targetIsPart, range)
+	local n = getIceLightNet()
+	if not n then
+		return false
+	end
+	local ch = t.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return false
+	end
+	range = range or 60
+	local hitList, seen, firstPart = {}, {}, nil
+	local function add(mob, part)
+		if not mob or seen[mob] then
+			return
+		end
+		part = part or mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChildWhichIsA("BasePart")
+		if part then
+			seen[mob] = true
+			firstPart = firstPart or (mob:FindFirstChild("Head") or part)
+			hitList[#hitList + 1] = { mob, part }
+		end
+	end
+	if target then
+		if targetIsPart then
+			if typeof(target) == "Instance" and target:IsA("BasePart") then
+				add(target:FindFirstAncestorOfClass("Model") or target, target)
+			end
+		else
+			add(target)
+		end
+	end
+	local enemies = workspace:FindFirstChild("Enemies")
+	if enemies then
+		for _, mob in ipairs(enemies:GetChildren()) do
+			if not seen[mob] and not mob:GetAttribute("IsBoat") then
+				local hum = mob:FindFirstChildOfClass("Humanoid")
+				local hrp = mob:FindFirstChild("HumanoidRootPart")
+				if hum and hum.Health > 0 and hrp and (hrp.Position - root.Position).Magnitude <= range then
+					add(mob, hrp)
+				end
+			end
+		end
+	end
+	if not firstPart then
+		return false
+	end
+	local id = tostring(t.UserId):sub(2, 4) .. tostring(coroutine.running()):sub(11, 15)
+	n.ra:FireServer(0)
+	n.rh:FireServer(firstPart, hitList, id)
+	return true
+end
 local function m(E, l, Q)
 	-- M1 fruit dung logic cua toggle Aura Fruit (LeftClickRemote:FireServer(dir, 1) -> RemoteEvent:FireServer(false))
 	local d = t.Character
@@ -7679,6 +7777,14 @@ local function m(E, l, Q)
 	local tool
 	local fruitName = NameWeapon("Blox Fruit")
 	local held = fruitName and d:FindFirstChild(fruitName)
+	if held and (fruitName == "Ice-Ice" or fruitName == "Light-Light") and (not Q or typeof(E) == "Instance") then
+		local nowIL = tick()
+		if nowIL - (getgenv().__FruitM1Last or 0) < 0.1 then
+			return true
+		end
+		getgenv().__FruitM1Last = nowIL
+		return getgenv().IceLightAttack(E, Q) == true
+	end
 	if held and held:FindFirstChild("LeftClickRemote") then
 		tool = held
 	else
@@ -7704,18 +7810,32 @@ local function m(E, l, Q)
 		end
 		return false
 	end
-	-- delay 0.3s giua moi lan danh (giong Aura Fruit)
+	-- Giong Aura Fruit: Blade-Blade / Gas-Gas ban theo huong mob, fruit thuong (Ice, Light, ...) ban xuong dat
+	local name = tool.Name
+	local isGas, isBlade = name == "Gas-Gas", name == "Blade-Blade"
 	local now = tick()
-	if now - (getgenv().__FruitM1Last or 0) < 0.3 then
+	if now - (getgenv().__FruitM1Last or 0) < (isGas and 0.03 or 0.08) then
 		return true
 	end
 	getgenv().__FruitM1Last = now
-	local flat = (pos - root.Position) * Vector3.new(1, 0, 1)
-	local dir = flat.Magnitude < 0.01 and Vector3.new(0.01, -0.8, 0.01) or flat.Unit
-	tool.LeftClickRemote:FireServer(dir, 1)
-	local ev = tool:FindFirstChild("RemoteEvent")
-	if ev then
-		ev:FireServer(false)
+	local remote = tool.LeftClickRemote
+	if isGas or isBlade or Q then
+		local offset = pos - root.Position
+		local unit = offset.Magnitude < 0.01 and Vector3.new(0.01, -0.8, 0.01) or offset.Unit
+		if isBlade then
+			local st = getgenv().__BladeCombo
+			if not st or now - st.last > 0.65 then
+				st = { n = 0, last = now }
+				getgenv().__BladeCombo = st
+			end
+			st.n = st.n >= 5 and 1 or st.n + 1
+			st.last = now
+			remote:FireServer(unit, st.n)
+		else
+			remote:FireServer(unit, 1)
+		end
+	else
+		remote:FireServer(Vector3.new(0.01, -500, 0.01), 1, true)
 	end
 	return true
 end
@@ -7817,7 +7937,7 @@ getgenv().ClickM1 = function(E, l)
 	if E and getgenv().BuddhaFarmEnsure then
 		getgenv().BuddhaFarmEnsure()
 	end
-	if E and getgenv().LegVSkillEnsure then
+	if E and getgenv().LegVSkillEnsure and (Settings["Select Weapon"] or "Melee") == "Melee" then
 		getgenv().LegVSkillEnsure()
 	end
 	if not m(E) then
@@ -7834,7 +7954,7 @@ getgenv().ClickM1Dungeon = function(E, l)
 	if E and getgenv().BuddhaFarmEnsure then
 		getgenv().BuddhaFarmEnsure()
 	end
-	if E and getgenv().LegVSkillEnsure then
+	if E and getgenv().LegVSkillEnsure and (Settings["Select Weapon Dungeon"] or "Melee") == "Melee" then
 		getgenv().LegVSkillEnsure()
 	end
 	if not m(E) then
@@ -7851,7 +7971,7 @@ getgenv().ClickM1Volcano = function(E, l)
 	if E and getgenv().BuddhaFarmEnsure then
 		getgenv().BuddhaFarmEnsure()
 	end
-	if E and getgenv().LegVSkillEnsure then
+	if E and getgenv().LegVSkillEnsure and (Settings["Select Weapon Kill Golem"] or "Melee") == "Melee" then
 		getgenv().LegVSkillEnsure()
 	end
 	if not m(E) then
@@ -8713,6 +8833,17 @@ local function fruitAttack()
         return
     end
     if not getRoot() then
+        return
+    end
+
+    if tool.Name == "Ice-Ice" or tool.Name == "Light-Light" then
+        local nowIL = tick()
+        if nowIL - (getgenv().__IceLightAuraLast or 0) >= 0.1 then
+            getgenv().__IceLightAuraLast = nowIL
+            if getgenv().IceLightAttack then
+                getgenv().IceLightAttack(nil, false, Config.Range)
+            end
+        end
         return
     end
 
@@ -12666,7 +12797,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		HiddenDodge.target = nil
 		HiddenDodge.untilTime = 0
 	end
-	GetHiddenFarmCFrame = function(c)local n,L=c.HumanoidRootPart,Settings["Select Weapon"]=="Blox Fruit";local U=HiddenEvent.farmHeight or(TRexAuraOn()and 15)or L and 15 or 20;return n.CFrame*CFrame.new(L and-7 or 7,(function() if IsHiddenDodging() then return U+(IsHiddenBoss(c)and 40 or 25) else return U end end)(),0);end
+	GetHiddenFarmCFrame = function(c)local n,L=c.HumanoidRootPart,Settings["Select Weapon"]=="Blox Fruit";local U=HiddenEvent.farmHeight or(TRexAuraOn()and not IsIceLightFruit()and 15)or L and not IsIceLightFruit()and 15 or 20;return n.CFrame*CFrame.new(L and-7 or 7,(function() if IsHiddenDodging() then return U+(IsHiddenBoss(c)and 40 or 25) else return U end end)(),0);end
 	KillHiddenEnemy = function(fighting)
 		local now = tick()
 		local v6 = IsHiddenBoss(fighting)
