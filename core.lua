@@ -6171,7 +6171,9 @@ do
 		CLOUD_REACH = 10,
 		CLOUD_ENTRANCE_POS = Vector3.new(-6023.57666015625, 5469.7197265625, 2203.308349609375),
 		CLOUD_SKIP_TIME = 2,
-		CLOUD_INTERVAL = 0.1,
+		CLOUD_INTERVAL = 0.03,
+		CLOUD_HIT_INTERVAL = 0.08,
+		CLOUD_ATTACK_TIME = 0.3,
 	}
 	local st = { lastClick = 0, arrivedAt = nil, lastEntrance = 0, cloudSkip = setmetatable({}, { __mode = "k" }) }
 	local function zoneOf(pos)
@@ -6200,53 +6202,39 @@ do
 			return obj:GetPivot().Position
 		end
 	end
+	local cloudNet
+	local function getCloudNet()
+		if cloudNet then
+			return cloudNet
+		end
+		local ok, res = pcall(function()
+			local mods = game:GetService("ReplicatedStorage"):WaitForChild("Modules", 3)
+			local net = mods and mods:WaitForChild("Net", 3)
+			if not net then
+				return nil
+			end
+			return {
+				ra = net:WaitForChild("RE/RegisterAttack", 3),
+				rh = require(net):RemoteEvent("RegisterHit", true),
+			}
+		end)
+		if ok and res and res.ra and res.rh then
+			cloudNet = res
+		end
+		return cloudNet
+	end
 	local function attackCloud(obj)
 		local part = cloudPart(obj)
 		if not part then
 			return false
 		end
-		local mods = game:GetService("ReplicatedStorage"):FindFirstChild("Modules")
-		local net = mods and mods:FindFirstChild("Net")
-		local ra = net and net:FindFirstChild("RE/RegisterAttack")
-		local rh = net and net:FindFirstChild("RE/RegisterHit")
-		local rv = net and net:FindFirstChild("RE/ReceivedHit")
-		if not (ra and rh and rv) then
+		local n = getCloudNet()
+		if not n then
 			return false
 		end
-		ra:FireServer(0)
-		rh:FireServer(part, { { obj, part } })
-		rv:FireServer(part)
+		n.ra:FireServer(0.3)
+		n.rh:FireServer(part)
 		return true
-	end
-	local function simClickCloud(obj)
-		local part = cloudPart(obj)
-		if not part then
-			return
-		end
-		local cam = workspace.CurrentCamera
-		if not cam then
-			return
-		end
-		local v, onScreen = cam:WorldToViewportPoint(part.Position)
-		if not onScreen then
-			pcall(function()
-				cam.CFrame = CFrame.lookAt(cam.CFrame.Position, part.Position)
-			end)
-			task.wait()
-			v, onScreen = cam:WorldToViewportPoint(part.Position)
-		end
-		local x, y = v.X, v.Y
-		if not onScreen then
-			x, y = cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2
-		end
-		local vim = game:GetService("VirtualInputManager")
-		pcall(function()
-			vim:SendMouseButtonEvent(x, y, 0, true, game, 0)
-		end)
-		task.wait(0.05)
-		pcall(function()
-			vim:SendMouseButtonEvent(x, y, 0, false, game, 0)
-		end)
 	end
 	local function cloudAlive(obj)
 		if not obj or not obj.Parent then
@@ -6366,16 +6354,32 @@ do
 					else
 						BuddhaOffBeforeRemote(I)
 						local hit = target
-						st.cloudSkip[hit] = tick() + CFG.CLOUD_SKIP_TIME
 						target = nil
-						pcall(simClickCloud, hit)
-						pcall(attackCloud, hit)
-						task.wait(0.15)
+						local atkStart = tick()
+						while tick() - atkStart < CFG.CLOUD_ATTACK_TIME and cloudAlive(hit) do
+							local h = getHRP()
+							if not h or h.Position.Y > CFG.SKY3_Y then
+								break
+							end
+							k.LastCall = tick()
+							if not getgenv().BuddhaRemoteHold then
+								pcall(function()
+									local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+									local tool = NameWeapon and NameWeapon("Melee", true)
+									if hum and tool and not hum.Sit and tool.Parent ~= lp.Character then
+										hum:EquipTool(tool)
+									end
+								end)
+							end
+							pcall(attackCloud, hit)
+							task.wait(CFG.CLOUD_HIT_INTERVAL)
+						end
+						st.cloudSkip[hit] = tick() + CFG.CLOUD_SKIP_TIME
 						I()
 						pcall(function()
 							game.ReplicatedStorage.Remotes.CommF_:InvokeServer("requestEntrance", CFG.CLOUD_ENTRANCE_POS)
 						end)
-						task.wait(0.3)
+						task.wait(0.05)
 					end
 				else
 					target = nil
