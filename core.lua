@@ -1,3 +1,5 @@
+--!nocheck
+--!nolint
 do
 	local g = getgenv()
 	if type(g.__BF_Shutdown) == "function" then
@@ -520,6 +522,7 @@ function BuddhaFarmY()
 	if TRexAuraOn() and not IsIceLightFruit() then
 		return 15
 	end
+	local t = game:GetService("Players").LocalPlayer
 	local ch = t and (workspace:FindFirstChild("Characters") and workspace.Characters:FindFirstChild(t.Name) or t.Character)
 	if ch then
 		if ch:FindFirstChild("FakeHead") then
@@ -3641,6 +3644,61 @@ TopiHub = TopiHub or {
 	Busy = false,
 	Delay = 1,
 }
+TopiHub.External = {
+	["Cake Prince"] = "https://raw.banana-hub.xyz/api/data/recent?name=Cake%20Prince&limit=100",
+	["Dough King"] = "https://raw.banana-hub.xyz/api/data/recent?name=Dough%20King&limit=100",
+	["Darkbeard"] = "https://raw.banana-hub.xyz/api/data/recent?name=Darkbeard&limit=100",
+	["Mirage"] = "https://raw.banana-hub.xyz/api/data/recent?name=Mirage&limit=100",
+	["FullMoon"] = "https://raw.banana-hub.xyz/api/data/recent?name=FullMoon&limit=100",
+	["Cursed Captain"] = "https://raw.banana-hub.xyz/api/data/recent?name=Cursed%20Captain&limit=100",
+	["Oroshi"] = "https://raw.banana-hub.xyz/api/data/recent?name=Oroshi&limit=100",
+	["Saishi"] = "https://raw.banana-hub.xyz/api/data/recent?name=Saishi&limit=100",
+	["Shizu"] = "https://raw.banana-hub.xyz/api/data/recent?name=Shizu&limit=100",
+	["Cake Queen"] = "https://raw.banana-hub.xyz/api/data/recent?name=Cake%20Queen&limit=100",
+	["Raid Castle"] = "https://raw.banana-hub.xyz/api/data/recent?name=Raid%20Castle&limit=100",
+}
+TopiHub.Started = tick()
+TopiHub.Batch = 5
+TopiHub.Gap = 1
+TopiHub.EmptyByName = {}
+TopiHub.Tried = {}
+pcall(function()
+	local saved = game:GetService("HttpService"):JSONDecode(readfile("TopiHub/HopTried.json"))
+	for id, at in pairs(saved) do
+		if os.time() - at < 600 then
+			TopiHub.Tried[id] = at
+		end
+	end
+end)
+function TopiHub.MarkTried(id)
+	TopiHub.Tried[id] = os.time()
+	pcall(function()
+		writefile("TopiHub/HopTried.json", game:GetService("HttpService"):JSONEncode(TopiHub.Tried))
+	end)
+end
+function TopiHub.FetchExternal(url)
+	local fn = getgenv().ExploitReq or request or http_request
+	if not fn then
+		return nil
+	end
+	local ok, res = pcall(fn, { Url = url, Method = "GET" })
+	if not ok or type(res) ~= "table" or res.StatusCode ~= 200 then
+		return nil
+	end
+	local decoded, json = pcall(function()
+		return game:GetService("HttpService"):JSONDecode(res.Body)
+	end)
+	if not decoded or type(json) ~= "table" or type(json.data) ~= "table" then
+		return nil
+	end
+	local list = {}
+	for _, s in ipairs(json.data) do
+		if type(s) == "table" and tonumber(s.placeid) == game.PlaceId and (tonumber(s.Players) or math.huge) < 10 then
+			table.insert(list, { jobId = s.jobid, placeId = s.placeid, players = s.Players })
+		end
+	end
+	return list
+end
 function TopiHub.Request(method, path, body)
 	local fn = getgenv().ExploitReq or request or http_request
 	if not fn then
@@ -3674,6 +3732,14 @@ function TopiHub.Fetch(name)
 	if c and tick() - c.t < 3 then
 		return c.list
 	end
+	local url = TopiHub.External[name]
+	if url then
+		local external = TopiHub.FetchExternal(url)
+		if external then
+			TopiHub.Cache[name] = { t = tick(), list = external }
+		end
+		return external
+	end
 	local body = TopiHub.Request("GET", "/api/" .. game:GetService("HttpService"):UrlEncode(name))
 	if not body then
 		return nil
@@ -3698,13 +3764,14 @@ function TopiHub.Pick(list)
 			and tonumber(s.placeId) == game.PlaceId
 			and (tonumber(s.players) or 0) < (tonumber(s.maxPlayers) or game.Players.MaxPlayers)
 			and tick() - (BF_HopTried[id] or 0) > 120
+			and os.time() - (TopiHub.Tried[id] or 0) > 600
 		then
 			return id
 		end
 	end
 end
-function TopiHub.Hop(name, stop)
-	if TopiHub.Busy or tick() - TopiHub.LastHop < 10 or tick() < (TopiHub.EmptyUntil or 0) then
+function TopiHub.Hop(name, stop, getList)
+	if TopiHub.Busy or tick() - TopiHub.LastHop < 4 or tick() < (TopiHub.EmptyByName[name] or 0) then
 		return true
 	end
 	local function stopped()
@@ -3732,18 +3799,40 @@ function TopiHub.Hop(name, stop)
 			return true
 		end
 		TopiHub.Cache[name] = nil
-		local list = TopiHub.Fetch(name)
-		local id = list and TopiHub.Pick(list)
-		if not id then
-			TopiHub.EmptyUntil = tick() + 15
+		local list
+		if getList then
+			list = getList()
+		else
+			list = TopiHub.Fetch(name)
+		end
+		-- ban lien tiep nhieu server, server day/chet thi 1s sau thu cai tiep theo
+		local sent = 0
+		while list and sent < TopiHub.Batch do
+			if stopped() then
+				return true
+			end
+			local id = TopiHub.Pick(list)
+			if not id then
+				break
+			end
+			sent = sent + 1
+			BF_HopTried[id] = tick()
+			TopiHub.MarkTried(id)
+			task.spawn(function()
+				pcall(function()
+					game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer("teleport", id)
+				end)
+			end)
+			pcall(function()
+				getgenv().limit_type("clearAll")
+			end)
+			task.wait(TopiHub.Gap)
+		end
+		if sent == 0 then
+			TopiHub.EmptyByName[name] = tick() + 2
 			return false
 		end
-		BF_HopTried[id] = tick()
 		TopiHub.LastHop = tick()
-		game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer("teleport", id)
-		pcall(function()
-			getgenv().limit_type("clearAll")
-		end)
 		return true
 	end)
 	TopiHub.Busy = false
@@ -3815,7 +3904,7 @@ function EliteHopStep()
 	if TopiHub.Hop("Elite", stop) then
 		return
 	end
-	HopServer(nil, stop)
+	HopServer(1, stop)
 end
 SectionServer.CreateButton({ Title = "Hop Server" }, function()
 	HopServer()
@@ -7760,8 +7849,53 @@ getgenv().IceLightAttack = function(target, targetIsPart, range)
 	n.rh:FireServer(firstPart, hitList, id)
 	return true
 end
+-- M1 fruit: ban RemoteEvent LeftClickRemote luan phien vao mob trong range
+local FRUIT_RANGE, FRUIT_DELAY, FRUIT_COMBO = 60, 0.1, 1
+local fruitIndex, fruitLast = 0, 0
+getgenv().FindFruitRemote = function(container)
+	if not container then
+		return
+	end
+	for _, tool in ipairs(container:GetChildren()) do
+		if tool:IsA("Tool") then
+			local remote = tool:FindFirstChild("LeftClickRemote")
+			if remote and remote:IsA("RemoteEvent") then
+				return remote, tool
+			end
+		end
+	end
+end
+-- aimPos: muc tieu du phong; aimOnly: chi ban vao aimPos (thuyen / sea beast)
+getgenv().FruitM1Fire = function(remote, root, aimPos, aimOnly)
+	if tick() - fruitLast < FRUIT_DELAY then
+		return true
+	end
+	local directions = {}
+	local enemies = workspace:FindFirstChild("Enemies")
+	if enemies and not aimOnly then
+		for _, mob in ipairs(enemies:GetChildren()) do
+			local hum = mob:FindFirstChildOfClass("Humanoid")
+			local hrp = mob:FindFirstChild("HumanoidRootPart")
+			if hum and hrp and hum.Health > 0 then
+				local offset = hrp.Position - root.Position
+				if offset.Magnitude > 0 and offset.Magnitude <= FRUIT_RANGE then
+					table.insert(directions, offset.Unit)
+				end
+			end
+		end
+	end
+	if #directions == 0 and aimPos and (aimPos - root.Position).Magnitude > 0 then
+		directions[1] = (aimPos - root.Position).Unit
+	end
+	if #directions == 0 then
+		return false
+	end
+	fruitLast = tick()
+	fruitIndex = fruitIndex % #directions + 1
+	remote:FireServer(directions[fruitIndex], FRUIT_COMBO)
+	return true
+end
 local function m(E, l, Q)
-	-- M1 fruit dung logic cua toggle Aura Fruit (LeftClickRemote:FireServer(dir, 1) -> RemoteEvent:FireServer(false))
 	local d = t.Character
 	local root = d and (d.PrimaryPart or d:FindFirstChild("HumanoidRootPart"))
 	if not root or not E then
@@ -7773,8 +7907,6 @@ local function m(E, l, Q)
 	end
 	-- bao cho Aura Fruit biet farm dang dung fruit -> Aura Fruit tam dung
 	getgenv().__FruitFarmAt = tick()
-	-- uu tien fruit dang cam, sau do tool bat ky co LeftClickRemote (giong Aura Fruit)
-	local tool
 	local fruitName = NameWeapon("Blox Fruit")
 	local held = fruitName and d:FindFirstChild(fruitName)
 	if held and (fruitName == "Ice-Ice" or fruitName == "Light-Light") and (not Q or typeof(E) == "Instance") then
@@ -7785,59 +7917,23 @@ local function m(E, l, Q)
 		getgenv().__FruitM1Last = nowIL
 		return getgenv().IceLightAttack(E, Q) == true
 	end
-	if held and held:FindFirstChild("LeftClickRemote") then
-		tool = held
-	else
-		for _, v in ipairs(d:GetChildren()) do
-			if v:IsA("Tool") and v:FindFirstChild("LeftClickRemote") then
-				tool = v
-				break
-			end
-		end
+	local remote = getgenv().FindFruitRemote(d) or getgenv().FindFruitRemote(t:FindFirstChildOfClass("Backpack"))
+	if remote then
+		return getgenv().FruitM1Fire(remote, root, pos, Q)
 	end
-	if not tool then
-		-- fruit khong co LeftClickRemote: giu cach cu (TAP)
-		if not held then
-			return false
-		end
-		local rf, re = held:FindFirstChild("RemoteFunction"), held:FindFirstChild("RemoteEvent")
-		if rf then
-			if re then
-				re:FireServer(pos)
-			end
-			rf:InvokeServer("TAP")
-			return true
-		end
+	-- fruit khong co LeftClickRemote: giu cach cu (TAP)
+	if not held then
 		return false
 	end
-	-- Giong Aura Fruit: Blade-Blade / Gas-Gas ban theo huong mob, fruit thuong (Ice, Light, ...) ban xuong dat
-	local name = tool.Name
-	local isGas, isBlade = name == "Gas-Gas", name == "Blade-Blade"
-	local now = tick()
-	if now - (getgenv().__FruitM1Last or 0) < (isGas and 0.03 or 0.08) then
+	local rf, re = held:FindFirstChild("RemoteFunction"), held:FindFirstChild("RemoteEvent")
+	if rf then
+		if re then
+			re:FireServer(pos)
+		end
+		rf:InvokeServer("TAP")
 		return true
 	end
-	getgenv().__FruitM1Last = now
-	local remote = tool.LeftClickRemote
-	if isGas or isBlade or Q then
-		local offset = pos - root.Position
-		local unit = offset.Magnitude < 0.01 and Vector3.new(0.01, -0.8, 0.01) or offset.Unit
-		if isBlade then
-			local st = getgenv().__BladeCombo
-			if not st or now - st.last > 0.65 then
-				st = { n = 0, last = now }
-				getgenv().__BladeCombo = st
-			end
-			st.n = st.n >= 5 and 1 or st.n + 1
-			st.last = now
-			remote:FireServer(unit, st.n)
-		else
-			remote:FireServer(unit, 1)
-		end
-	else
-		remote:FireServer(Vector3.new(0.01, -500, 0.01), 1, true)
-	end
-	return true
+	return false
 end
 getgenv().UseFruitM1 = function(g, E)
 	return m(g, E, false)
@@ -8649,248 +8745,55 @@ SettingFarmMainSection.CreateToggle(
 	end
 )
 do
-	-- Aura Fruit: su dung truc tiep logic Fruit attack tu DoubleAttack.lua
-	local Players = game:GetService("Players")
-	local LP = Players.LocalPlayer
-	local WS = game:GetService("Workspace")
-	local Enemies = WS:WaitForChild("Enemies")
-	local Config = {
-		Enabled = true,
-		Range = 60,
-		AttackPlayers = false,
-		SecondFruit = true,
-	}
-	local function getRoot()
-		local character = LP.Character
-		return character and character:FindFirstChild("HumanoidRootPart")
+	-- Aura Fruit
+	local LP = game:GetService("Players").LocalPlayer
+	local DELAY, RANGE = 0.1, 60
+
+	local function fruitAura()
+		local char = LP.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not hum or hum.Health <= 0 or not root then
+			return
+		end
+		local remote, tool = getgenv().FindFruitRemote(char)
+		if not remote then
+			remote, tool = getgenv().FindFruitRemote(LP:FindFirstChildOfClass("Backpack"))
+		end
+		if not remote then
+			return
+		end
+		-- Ice / Light danh bang RegisterHit rieng
+		if tool.Name == "Ice-Ice" or tool.Name == "Light-Light" then
+			getgenv().IceLightAttack(nil, false, RANGE)
+			return
+		end
+		getgenv().FruitM1Fire(remote, root)
 	end
 
--- ===== Fruit attack =====
-local MULTI_HIT = { ["Blade-Blade"] = true, ["Gas-Gas"] = true }
-local comboCount, comboLast = 0, 0
-
-local function validEnemy(target)
-    if not target or not target.Parent then
-        return false
-    end
-    if not target:IsDescendantOf(Enemies) then
-        return false
-    end
-    if target:GetAttribute("IsBoat") then
-        return false
-    end
-    local humanoid = target:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then
-        return false
-    end
-    local rootPart = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
-    if not rootPart then
-        return false
-    end
-    return true, humanoid, rootPart
-end
-
--- fruit thường: bắn xuống đất
-local function fireDown(tool)
-    local remote = tool:FindFirstChild("LeftClickRemote")
-    if not remote then
-        return
-    end
-    pcall(function()
-        remote:FireServer(Vector3.new(0.01, -500, 0.01), 1, true)
-    end)
-end
-
--- Blade-Blade: bắn theo hướng từng enemy trong range, combo 1..5
-local function fireBlade(tool)
-    local remote = tool:FindFirstChild("LeftClickRemote")
-    if not remote then
-        return
-    end
-    if tick() - comboLast > 0.65 then
-        comboCount = 0
-    end
-    comboCount = comboCount >= 5 and 1 or comboCount + 1
-    comboLast = tick()
-    local root = getRoot()
-    if not root then
-        return
-    end
-    for _, item in ipairs(Enemies:GetChildren()) do
-        local ok, _, rootPart = validEnemy(item)
-        if ok and (rootPart.Position - root.Position).Magnitude <= Config.Range then
-            local unit = (rootPart.Position - root.Position).Unit
-            pcall(function()
-                remote:FireServer(unit, comboCount)
-            end)
-        end
-    end
-end
-
--- Gas-Gas: quét target gần nhất, bắn luân phiên
-local GAS_RANGE = 100
-local GAS_MAX_TARGETS = 6
-local gasParts, gasHumanoids, gasScanned, gasIndex = {}, {}, 0, 0
-local gasActive = false
-
-local function gasScan()
-    if tick() - gasScanned < 0.1 then
-        return
-    end
-    gasScanned = tick()
-    table.clear(gasParts)
-    table.clear(gasHumanoids)
-    local root = getRoot()
-    if not root then
-        return
-    end
-    local origin = root.Position
-    local found = {}
-    for _, item in ipairs(Enemies:GetChildren()) do
-        local ok, humanoid, rootPart = validEnemy(item)
-        if ok then
-            local distance = (rootPart.Position - origin).Magnitude
-            if distance <= GAS_RANGE then
-                found[#found + 1] = { part = rootPart, humanoid = humanoid, distance = distance }
-            end
-        end
-    end
-    table.sort(found, function(a, b)
-        return a.distance < b.distance
-    end)
-    for i = 1, math.min(#found, GAS_MAX_TARGETS) do
-        gasParts[i] = found[i].part
-        gasHumanoids[i] = found[i].humanoid
-    end
-end
-
-local function fireGas(tool)
-    local remote = tool:FindFirstChild("LeftClickRemote")
-    local root = getRoot()
-    if not remote or not root then
-        return
-    end
-    gasScan()
-    local total = #gasParts
-    if total > 0 then
-        local origin = root.Position
-        for _ = 1, total do
-            gasIndex = gasIndex % total + 1
-            local part = gasParts[gasIndex]
-            if part.Parent and gasHumanoids[gasIndex].Health > 0 then
-                local offset = part.Position - origin
-                if offset.Magnitude > 0.01 and offset.Magnitude <= GAS_RANGE then
-                    remote:FireServer(offset.Unit, 1)
-                    return
-                end
-            end
-        end
-    end
-    remote:FireServer(Vector3.new(0.01, -500, 0.01), 1, true)
-end
-
-local function fireFruit(tool)
-    if tool.Name == "Gas-Gas" then
-        gasActive = true
-        fireGas(tool)
-    elseif MULTI_HIT[tool.Name] then
-        -- fruit phụ: bắn 1 hit/enemy, không combo
-        local remote = tool:FindFirstChild("LeftClickRemote")
-        local root = getRoot()
-        if remote and root then
-            for _, item in ipairs(Enemies:GetChildren()) do
-                local ok, _, rootPart = validEnemy(item)
-                if ok and (rootPart.Position - root.Position).Magnitude <= Config.Range then
-                    local unit = (rootPart.Position - root.Position).Unit
-                    pcall(function()
-                        remote:FireServer(unit, 1)
-                    end)
-                end
-            end
-        end
-    else
-        fireDown(tool)
-    end
-end
-
--- Double Attack: fruit KHÔNG cần cầm tay, lấy từ Backpack
-local function fruitAttack()
-    local character = LP.Character
-    local tool = character and character:FindFirstChildOfClass("Tool")
-    if tool and tool:GetAttribute("ServerState") ~= nil then
-        return
-    end
-    if not tool or tool.ToolTip ~= "Blox Fruit" then
-        tool = nil
-        for _, item in ipairs(LP.Backpack:GetChildren()) do
-            if item:IsA("Tool") and item.ToolTip == "Blox Fruit" and item:FindFirstChild("LeftClickRemote") then
-                tool = item
-                break
-            end
-        end
-    end
-    if not tool or not tool:FindFirstChild("LeftClickRemote") then
-        return
-    end
-    if not getRoot() then
-        return
-    end
-
-    if tool.Name == "Ice-Ice" or tool.Name == "Light-Light" then
-        local nowIL = tick()
-        if nowIL - (getgenv().__IceLightAuraLast or 0) >= 0.1 then
-            getgenv().__IceLightAuraLast = nowIL
-            if getgenv().IceLightAttack then
-                getgenv().IceLightAttack(nil, false, Config.Range)
-            end
-        end
-        return
-    end
-
-    -- fruit thứ 2 (tùy chọn)
-    if Config.SecondFruit then
-        for _, item in ipairs(LP.Backpack:GetChildren()) do
-            if item:IsA("Tool") and item.ToolTip == "Blox Fruit" and item ~= tool and item:FindFirstChild("LeftClickRemote") then
-                fireFruit(item)
-                break
-            end
-        end
-    end
-
-    gasActive = tool.Name == "Gas-Gas"
-    if gasActive then
-        fireGas(tool)
-    elseif MULTI_HIT[tool.Name] then
-        fireBlade(tool)
-    else
-        fireDown(tool)
-    end
-end
-
-
-	local auraRunning = false
 	local auraToken = 0
 	local function stopAuraFruit()
 		auraToken = auraToken + 1
-		auraRunning = false
 	end
 	local function startAuraFruit()
 		stopAuraFruit()
-		auraRunning = true
 		local myToken = auraToken
 		task.spawn(function()
-			while auraRunning and auraToken == myToken and Settings["Aura T-rex"] do
-				-- Tạm nhường lượt khi tính năng farm khác đang dùng M1 fruit
+			while auraToken == myToken and Settings["Aura T-rex"] do
+				-- Tam nhuong luot khi tinh nang farm khac dang dung M1 fruit
 				if tick() - (getgenv().__FruitFarmAt or 0) >= 0.6 then
-					pcall(fruitAttack)
+					local ok, err = pcall(fruitAura)
+					if not ok then
+						warn("[FruitAura]", err)
+					end
 				end
-				task.wait(gasActive and 0.03 or 0.05)
+				task.wait(DELAY)
 			end
 		end)
 	end
 
 	SettingFarmMainSection.CreateToggle(
-		{ Title = "Aura Fruit", Desc = "Fruit attack: tự động dùng LeftClickRemote, hỗ trợ Blade-Blade và Gas-Gas", Default = Settings["Aura T-rex"] or false },
+		{ Title = "Aura Fruit", Desc = "Tu dong M1 fruit vao mob trong 60 studs", Default = Settings["Aura T-rex"] or false },
 		function(I)
 			SaveSettings("Aura T-rex", I)
 			if I then
@@ -10288,60 +10191,68 @@ end
 		end,
 	}
 end)()
-local V = "https://raw.banana-hub.xyz/api"
-local function H(C, J)
-	local J
-	local F, F = pcall(function()
-		J =
-			ExploitReq({ Url = ("%s/data/recent?name=%s&limit=%s"):format(V, C, 100):gsub(" ", "%%20"), Method = "GET" })
-	end)
-	if F then
-		return false
+function SpecialHop(name, stop, getList)
+	-- cho map/boss load xong sau khi vao server
+	if tick() - TopiHub.Started < 3 or CheckIsplayingRaid() then
+		return
 	end
-	return J.Body
+	return TopiHub.Hop(name, stop, getList)
 end
-local V
-function SpecialHop(C)
-	if getgenv().Key and #getgenv().Key == 32 then
-		return
+function BF_GoodMoon()
+	local moon, hour = CheckMoon(), game.Lighting.ClockTime
+	if moon == "Next Night" then
+		return true
 	end
-	if V and tick() - V < 5 then
-		return
+	-- trang tron ket thuc luc 5h, 1h trong game = 1 phut: con > 2 phut
+	return moon == "Full Moon" and (hour >= 12 or hour < 3)
+end
+function BF_MirageMoonList()
+	local mirage, moon = TopiHub.Fetch("Mirage"), TopiHub.Fetch("FullMoon")
+	if not mirage or not moon then
+		return nil
 	end
-	local J, F = {}, H(C, 700)
-	if not F then
-		return
+	local full, list = {}, {}
+	for _, server in ipairs(moon) do
+		full[server.jobId] = true
 	end
-	Servers = game:GetService("HttpService"):JSONDecode(F)
-	for H, q in next, Servers.data, nil do
-		if q and q.name == C then
-			table.insert(J, H)
+	for _, server in ipairs(mirage) do
+		if full[server.jobId] then
+			table.insert(list, server)
 		end
 	end
-	V = tick()
-	if #J > 0 then
-		F = {}
-		for V, V in next, Servers.data, nil do
-			if V and V.name == C then
-				local H, C, J, q, q = V.jobid, V.Players, V.placeid, f()
-				H = (function() if string.find(H, "BananaCat") then return (q(H)) else return H end end)()
-				if
-					H
-					and H ~= game.JobId
-					and not table.find(F, H)
-					and not CheckIsplayingRaid()
-					and not Settings[H]
-					and (C and C < game.Players.MaxPlayers or not V.Players)
-					and (J and game.PlaceId == J or not J)
-				then
-					table.insert(F, H)
-					game:GetService("ReplicatedStorage").__ServerBrowser:InvokeServer("teleport", tostring(H))
-					SaveSettings(tostring(H), true)
-					getgenv().limit_type("clearAll")
-				end
+	return list
+end
+function BF_HopLegendarySword()
+	if game.PlaceId ~= getgenv().CheckPlaceId2 or tick() - TopiHub.Started < 8 then
+		return
+	end
+	local missing = {}
+	for _, sword in ipairs({ "Shizu", "Oroshi", "Saishi" }) do
+		if not CheckItemInventory(sword) and not DetectItemPlr(sword) then
+			table.insert(missing, sword)
+		end
+	end
+	if #missing == 0 then
+		A.CreateNoti({ Title = "TopiHub", Desc = "Full Sword Legendary", ShowTime = 5 })
+		task.wait(5)
+		return
+	end
+	if game:GetService("Players").LocalPlayer.Data.Beli.Value < 2000000 then
+		A.CreateNoti({ Title = "TopiHub", Desc = "Can 2,000,000 Beli de mua kiem", ShowTime = 5 })
+		task.wait(5)
+		return
+	end
+	SpecialHop("Legendary Sword", function()
+		return not Settings["Hop Server [ Haki color or Legendary Sword]"]
+	end, function()
+		local list = {}
+		for _, sword in ipairs(missing) do
+			for _, server in ipairs(TopiHub.Fetch(sword) or {}) do
+				table.insert(list, server)
 			end
 		end
-	end
+		return list
+	end)
 end
 function FarmMethod()
 	local f, V, H = Settings["Select Method Farm"]
@@ -11447,8 +11358,10 @@ task.spawn(function()
 						return
 					end
 					spawn(function()
-						if Settings["Hop Find Darkbeard"] then
-							SpecialHop("Darkbeard")
+						if Settings["Hop Find Darkbeard"] and game.PlaceId == getgenv().CheckPlaceId2 then
+							SpecialHop("Darkbeard", function()
+								return not Settings["Hop Find Darkbeard"] or (CheckNameBoss("Darkbeard") and true)
+							end)
 						end
 					end)
 				end
@@ -11591,7 +11504,11 @@ task.spawn(function()
 				else
 					spawn(function()
 						if Settings["Hop Find Dough King"] then
-							SpecialHop("Dough King")
+							SpecialHop("Dough King", function()
+								return not Settings["Hop Find Dough King"]
+									or (CheckNameBoss("Dough King") and true)
+									or (Settings["Summon Dough King"] and (DetectItemPlr("Sweet Chalice") or DetectItemPlr("God's Chalice")) and true)
+							end)
 						end
 					end)
 					if Settings["Summon Dough King"] then
@@ -12181,7 +12098,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 		local now = tick()
 		while true do local __brk = false repeat
 			task.wait(0.1)
-			tbl3.LastCall = tick()
+			k.LastCall = tick()
 			TweenHoldUntil = tick() + 1
 			if not ((humanoidRootPart.Position - arg3).Magnitude < 6 or tick() - now > 6 or not humanoidRootPart.Parent) then
 				break
@@ -21659,7 +21576,18 @@ ToggleFindMirage = FarmingSeaEventSection.CreateToggle(
 		spawn(function()
 			while Settings["Auto Find Mirage"] and (wait(0.1)) do
 				pcall(function()
-					if not game:GetService("Workspace").Map:FindFirstChild("MysticIsland") then
+					if
+						not game:GetService("Workspace").Map:FindFirstChild("MysticIsland")
+						and Settings["Hop Find Mirage Island"]
+						and game.PlaceId == getgenv().CheckPlaceId
+					then
+						SpecialHop("Mirage", function()
+							return not Settings["Auto Find Mirage"]
+								or not Settings["Hop Find Mirage Island"]
+								or game:GetService("Workspace").Map:FindFirstChild("MysticIsland") ~= nil
+						end)
+						task.wait(1)
+					elseif not game:GetService("Workspace").Map:FindFirstChild("MysticIsland") then
 						getgenv().RespawnMirage = true
 						local P = checkboat()
 						if not P or P and t:DistanceFromCharacter(P.VehicleSeat.Position) >= 4000 then
@@ -21725,14 +21653,29 @@ ToggleFindMirage = FarmingSeaEventSection.CreateToggle(
 							getgenv().TweenBoat:Pause()
 							getgenv().TweenBoat:Cancel()
 						end
-						A.CreateNoti({ Title = "TopiHub", Desc = "Mirage Island Spawned", ShowTime = 5 })
-						ToggleFindMirage:SetStage(false)
-						wait(5)
+						if Settings["Hop Find Mirage Island"] then
+							local island = game:GetService("Workspace").Map.MysticIsland
+							local dealer = DetectNpc("Advanced Fruit Dealer")
+							toTarget(dealer and dealer.HumanoidRootPart.CFrame or island:GetPivot() * CFrame.new(0, 300, 0))
+						else
+							A.CreateNoti({ Title = "TopiHub", Desc = "Mirage Island Spawned", ShowTime = 5 })
+							ToggleFindMirage:SetStage(false)
+							wait(5)
+						end
 					end
 				end)
 			end
 		end)
 		SaveSettings("Auto Find Mirage", y)
+	end
+)
+FarmingSeaEventSection.CreateToggle(
+	{ Title = "Hop Find Mirage Island", Desc = nil, Default = Settings["Hop Find Mirage Island"] or false },
+	function(y)
+		if y and not Settings["Auto Find Mirage"] then
+			A.CreateNoti({ Title = "TopiHub", Desc = "Turn On Auto Find Mirage Plz", ShowTime = 5 })
+		end
+		SaveSettings("Hop Find Mirage Island", y)
 	end
 )
 KitsuneEventSection = SeaEventTab.CreateSection("Kitsune Event")
@@ -21789,6 +21732,17 @@ KitsuneEventSection.CreateToggle(
 		SaveSettings("Auto Trade Azure Ember", y)
 	end
 )
+task.spawn(function()
+	while task.wait(1) do
+		pcall(function()
+			if Settings["Hop Server Kitsune Island"] and not BF_GoodMoon() then
+				SpecialHop("FullMoon", function()
+					return not Settings["Hop Server Kitsune Island"] or BF_GoodMoon()
+				end)
+			end
+		end)
+	end
+end)
 function DetectIslandKitsune()
 	if
 		game.workspace.Map:FindFirstChild("KitsuneIsland")
@@ -21799,18 +21753,8 @@ function DetectIslandKitsune()
 end
 function AutoSpawnKitsune()
 	local y, P = game.Lighting.ClockTime, checkboat()
-	if Settings["Hop Server Kitsune Island"] then
-		local Y = CheckMoon()
-		if
-			not (
-				Y == "Full Moon" and math.floor(18 - y) <= 5 and math.floor(18 - y) >= 0
-				or Y == "Next Night"
-				or Y == "Full Moon" and y <= 5 and math.floor(5 - y) >= 11
-			)
-		then
-			HopServer()
-			return
-		end
+	if Settings["Hop Server Kitsune Island"] and not BF_GoodMoon() then
+		return
 	end
 	if not P then
 		local Y = CFrame.new(-13.488054275512695, 10.311711311340332, 2927.692)
@@ -22977,6 +22921,7 @@ local b = table.find({ Enum.Platform.IOS, Enum.Platform.Android }, game:GetServi
 FLYING = false
 QEfly = true
 iyflyspeed = 1
+vehicleflyspeed = 1
 IYMouse = IYMouse or game:GetService("Players").LocalPlayer:GetMouse()
 function getRoot(s)
 	return s:FindFirstChild("HumanoidRootPart") or (s:FindFirstChild("Torso")) or (s:FindFirstChild("UpperTorso"))
@@ -25238,7 +25183,11 @@ function GetRaceGhoul()
 			wait(5)
 		else
 			if Settings["Hop Server Get Ghoul"] then
-				SpecialHop("Cursed Captain")
+				if game.PlaceId == getgenv().CheckPlaceId2 then
+					SpecialHop("Cursed Captain", function()
+						return not Settings["Hop Server Get Ghoul"] or (CheckNameBoss("Cursed Captain") and true)
+					end)
+				end
 			end
 			A.CreateNoti({ Title = "TopiHub", Desc = "Wating Boss Spawn", ShowTime = 5 })
 			wait(5)
@@ -25436,6 +25385,15 @@ function PullLeverV4()
 			game.ReplicatedStorage.Remotes.CommF_:InvokeServer("RaceV4Progress", "Continue")
 			return
 		end
+		if
+			Settings["Hop Server [Trial Or Pull Lever]"]
+			and not (game:GetService("Workspace").Map:FindFirstChild("MysticIsland") and BF_GoodMoon())
+		then
+			SpecialHop("Mirage + FullMoon", function()
+				return not Settings["Hop Server [Trial Or Pull Lever]"]
+					or (game:GetService("Workspace").Map:FindFirstChild("MysticIsland") ~= nil and BF_GoodMoon())
+			end, BF_MirageMoonList)
+		end
 		if game:GetService("Workspace").Map:FindFirstChild("MysticIsland") and CheckClockTime() == "Night" then
 			CollectBlueGear()
 		elseif game:GetService("Workspace").Map:FindFirstChild("MysticIsland") and CheckClockTime() ~= "Night" then
@@ -25456,11 +25414,6 @@ function PullLeverV4()
 			then
 				toTarget(getHighestPoint().CFrame * CFrame.new(0, 211.88, 0))
 			end
-		elseif
-			not game:GetService("Workspace").Map:FindFirstChild("MysticIsland")
-			and Settings["Hop Server [Trial Or Pull Lever]"]
-		then
-			SpecialHop("Mirage")
 		end
 	else
 		local l = GetTempleOfTime()
@@ -25936,7 +25889,9 @@ function AutoTrialV4()
 		end
 		task.wait(3)
 	elseif Settings["Hop Server [Trial Or Pull Lever]"] then
-		HopServer()
+		SpecialHop("FullMoon", function()
+			return not Settings["Hop Server [Trial Or Pull Lever]"]
+		end)
 		return
 	end
 	g = GetTempleOfTime()
@@ -26786,7 +26741,9 @@ function QuestGood4()
 					wait()
 				until GetPirateRaid() or (GetPirateRaid(true)) or tick() - g >= 20
 				if not (GetPirateRaid() or (GetPirateRaid(true))) then
-					SpecialHop("Raid Castle")
+					SpecialHop("Raid Castle", function()
+						return not Settings["Auto CDK"] or (GetPirateRaid() or GetPirateRaid(true)) and true
+					end)
 				end
 			else
 				A.CreateNoti({ Title = "TopiHub", Desc = "Waint Raid Castle", ShowTime = 5 })
@@ -26888,7 +26845,9 @@ function Questgood5()
 	else
 		if Settings["Select Method Hop CDK1"] and Settings["Select Method Hop CDK1"]["Find Cake Queen"] then
 			A.CreateNoti({ Title = "TopiHub", Desc = 'Hop Server Find Cake Queen"', ShowTime = 5 })
-			HopServer()
+			SpecialHop("Cake Queen", function()
+				return not Settings["Auto CDK"] or (CheckNameBoss("Cake Queen") and true)
+			end)
 		else
 			A.CreateNoti({ Title = "TopiHub", Desc = 'Wating Cake Queen"', ShowTime = 5 })
 		end
@@ -30704,18 +30663,14 @@ if not getgenv().BananaCatMainLoop then
 				end
 				if Settings["Auto Buy Legendary Sword"] then
 					L.Remotes.CommF_:InvokeServer("LegendarySwordDealer", "2")
-					if Settings["Hop Server [ Haki color or Legendary Sword]"] and CheckSwordLegendary then
-						local b = CheckSwordLegendary()
-						if b then
-							SpecialHop(b)
-						else
-							A.CreateNoti({ Title = "TopiHub", Desc = "Full Sword Legendary", ShowTime = 5 })
-						end
+					if Settings["Hop Server [ Haki color or Legendary Sword]"] then
+						BF_HopLegendarySword()
 					end
 				end
 				if Settings["Auto Buy Haki Color"] then
 					L.Remotes.CommF_:InvokeServer("ColorsDealer", "2")
-					if Settings["Hop Server [ Haki color or Legendary Sword]"] then
+					-- dang san kiem thi khong hop random vi haki
+					if Settings["Hop Server [ Haki color or Legendary Sword]"] and not Settings["Auto Buy Legendary Sword"] then
 						HopServer()
 					end
 				end
