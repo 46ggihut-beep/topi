@@ -1,4 +1,3 @@
-
 do
 	local g = getgenv()
 	if type(g.__BF_Shutdown) == "function" then
@@ -3653,7 +3652,6 @@ TopiHub.External = {
 	["Oroshi"] = "https://raw.banana-hub.xyz/api/data/recent?name=Oroshi&limit=100",
 	["Saishi"] = "https://raw.banana-hub.xyz/api/data/recent?name=Saishi&limit=100",
 	["Shizu"] = "https://raw.banana-hub.xyz/api/data/recent?name=Shizu&limit=100",
-	["Cake Queen"] = "https://raw.banana-hub.xyz/api/data/recent?name=Cake%20Queen&limit=100",
 	["Raid Castle"] = "https://raw.banana-hub.xyz/api/data/recent?name=Raid%20Castle&limit=100",
 }
 TopiHub.Started = tick()
@@ -13071,7 +13069,7 @@ StatusHiddenBoss = HiddenEventSection.CreateLabel({ Title = "Title Awakened Boss
 			task.wait(arg.HoldDuration + 0.15)
 			arg:InputHoldEnd()
 		end) and fireproximityprompt then
-			pcall(fireproximityprompt, arg, arg.HoldDuration + 0.35)
+			pcall(fireproximityprompt, arg)
 		end
 	end
 	FindTaggedPartIn = function(arg)
@@ -23482,7 +23480,7 @@ function AutoUpgradeRaceDraco()
 			if b then
 				toTarget(b.PrimaryPart.CFrame)
 				if t:DistanceFromCharacter(b.PrimaryPart.Position) < 8 then
-					fireproximityprompt(b.ProximityPrompt, 1)
+					fireproximityprompt(b.ProximityPrompt)
 				end
 			else
 				local b = DetectMob("Forest Pirate")
@@ -24277,10 +24275,7 @@ function FullyDraco()
 						if
 							t:DistanceFromCharacter(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.Position) < 8
 						then
-							fireproximityprompt(
-								workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt,
-								1
-							)
+							fireproximityprompt(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt)
 							wait(3)
 						end
 						return
@@ -25513,7 +25508,7 @@ function PullLeverV4()
 			if (t.Character.HumanoidRootPart.Position - l.Lever.Part.Position).Magnitude > 10 then
 				toTarget(l.Lever.Part.CFrame)
 			else
-				fireproximityprompt(l.Lever.Prompt.ProximityPrompt, 1)
+				fireproximityprompt(l.Lever.Prompt.ProximityPrompt)
 			end
 		else
 			A.CreateNoti({ Title = "TopiHub", Desc = "Done Pull Lever", ShowTime = 5 })
@@ -26471,9 +26466,9 @@ function GuitarPuzzleProgress()
 			SpecialHop("FullMoon")
 		end
 	else
-		if t.PlayerGui.Main.Dialogue.Visible then
-			game:GetService("VirtualUser"):Button1Down(Vector2.new(0, 0))
-			game:GetService("VirtualUser"):Button1Down(Vector2.new(0, 0))
+		local ok, DC = pcall(require, game:GetService("ReplicatedStorage"):FindFirstChild("DialogueController"))
+		if ok and DC and DC.Active then
+			pcall(DC.advance)
 		end
 		if not CommF:InvokeServer("GuitarPuzzleProgress", "Check").Swamp then
 			if
@@ -26785,7 +26780,7 @@ function QuestGood3()
 		table.insert(AllNPCS, g)
 	end
 	for g, g in pairs(AllNPCS) do
-		if g.Name:match("Luxury Boat Dealer") then
+		if g.Name == "Boat Dealer" and g:FindFirstChild("HumanoidRootPart") then
 			t.Character.HumanoidRootPart.CFrame = g.HumanoidRootPart.CFrame
 			game:GetService("ReplicatedStorage").Remotes.CommF_
 				:InvokeServer(unpack({ [1] = "CDKQuest", [2] = "BoatQuest", [3] = g }))
@@ -26821,13 +26816,13 @@ function QuestGood4()
 			then
 				A.CreateNoti({
 					Title = "TopiHub",
-					Desc = "Waiting 20s for check raid castle if dont have will Server",
+					Desc = "Waiting 5s for check raid castle if dont have will Server",
 					ShowTime = 5,
 				})
 				local g = tick()
 				repeat
 					wait()
-				until GetPirateRaid() or (GetPirateRaid(true)) or tick() - g >= 20
+				until GetPirateRaid() or (GetPirateRaid(true)) or tick() - g >= 5
 				if not (GetPirateRaid() or (GetPirateRaid(true))) then
 					SpecialHop("Raid Castle", function()
 						return not Settings["Auto CDK"] or (GetPirateRaid() or GetPirateRaid(true)) and true
@@ -26903,14 +26898,7 @@ function Questgood5()
 					then
 						toTarget(game:GetService("Workspace").Map.HeavenlyDimension["Torch" .. g].CFrame)
 					else
-						fireproximityprompt(
-							game:GetService("Workspace").Map.HeavenlyDimension["Torch" .. g].ProximityPrompt,
-							0
-						)
-						fireproximityprompt(
-							game:GetService("Workspace").Map.HeavenlyDimension["Torch" .. g].ProximityPrompt,
-							1
-						)
+						fireproximityprompt(game:GetService("Workspace").Map.HeavenlyDimension["Torch" .. g].ProximityPrompt)
 					end
 				until DetectMobCDK()
 				t.Character.HumanoidRootPart.CFrame = t.Character.HumanoidRootPart.CFrame * CFrame.new(0, 50, 0)
@@ -26931,14 +26919,7 @@ function Questgood5()
 		until not IsMobAlive(g) or not Settings["Auto CDK"]
 		TweenManager.CancelCurrent()
 	else
-		if Settings["Select Method Hop CDK1"] and Settings["Select Method Hop CDK1"]["Find Cake Queen"] then
-			A.CreateNoti({ Title = "TopiHub", Desc = 'Hop Server Find Cake Queen"', ShowTime = 5 })
-			SpecialHop("Cake Queen", function()
-				return not Settings["Auto CDK"] or (CheckNameBoss("Cake Queen") and true)
-			end)
-		else
-			A.CreateNoti({ Title = "TopiHub", Desc = 'Wating Cake Queen"', ShowTime = 5 })
-		end
+		A.CreateNoti({ Title = "TopiHub", Desc = 'Wating Cake Queen"', ShowTime = 5 })
 		wait(5)
 	end
 end
@@ -27119,14 +27100,7 @@ function QuestEvil5()
 					then
 						toTarget(game:GetService("Workspace").Map.HellDimension["Torch" .. g].CFrame)
 					else
-						fireproximityprompt(
-							game:GetService("Workspace").Map.HellDimension["Torch" .. g].ProximityPrompt,
-							0
-						)
-						fireproximityprompt(
-							game:GetService("Workspace").Map.HellDimension["Torch" .. g].ProximityPrompt,
-							1
-						)
+						fireproximityprompt(game:GetService("Workspace").Map.HellDimension["Torch" .. g].ProximityPrompt)
 					end
 				until DetectMobCDK()
 				t.Character.HumanoidRootPart.CFrame = t.Character.HumanoidRootPart.CFrame * CFrame.new(0, 50, 0)
@@ -27177,9 +27151,9 @@ function GetCDK()
 				toTarget(game:GetService("Workspace").Map.Turtle.Cursed[g].CFrame)
 			end
 		end
-		if t.PlayerGui.Main.Dialogue.Visible then
-			game:GetService("VirtualUser"):Button1Down(Vector2.new(0, 0))
-			game:GetService("VirtualUser"):Button1Down(Vector2.new(0, 0))
+		local ok, DC = pcall(require, game:GetService("ReplicatedStorage"):FindFirstChild("DialogueController"))
+		if ok and DC and DC.Active then
+			pcall(DC.advance)
 		end
 		if getgenv().Good == 4 and getgenv().Evil == 4 then
 			if
@@ -27238,7 +27212,7 @@ function GetCDK()
 		end
 	end
 end
-MethodHopCDk = { ["Find Cake Queen"] = false, ["Hop Raid Castle [ Delay 20s Hop Because check Raids Castle ]"] = false }
+MethodHopCDk = { ["Hop Raid Castle [ Delay 20s Hop Because check Raids Castle ]"] = false }
 GetItemsSection.CreateDropdown(
 	{
 		Title = "Select Method Hop CDK",
@@ -28705,7 +28679,7 @@ function AutoAttackVolcano()
 			then
 				toTarget(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.CFrame)
 				if t:DistanceFromCharacter(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.Position) < 8 then
-					fireproximityprompt(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt, 1)
+					fireproximityprompt(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt)
 					wait(3)
 				end
 				return
@@ -29217,7 +29191,7 @@ function FullyEventVolcano()
 			then
 				toTarget(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.CFrame)
 				if t:DistanceFromCharacter(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.Position) < 8 then
-					fireproximityprompt(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt, 1)
+					fireproximityprompt(workspace.Map.PrehistoricIsland.Core.ActivationPrompt.ProximityPrompt)
 					wait(3)
 				end
 				return
