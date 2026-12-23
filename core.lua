@@ -1,5 +1,4 @@
---!nocheck
---!nolint
+
 do
 	local g = getgenv()
 	if type(g.__BF_Shutdown) == "function" then
@@ -7895,6 +7894,80 @@ getgenv().FruitM1Fire = function(remote, root, aimPos, aimOnly)
 	remote:FireServer(directions[fruitIndex], FRUIT_COMBO)
 	return true
 end
+-- Gas-Gas / Blade-Blade giu cach danh rieng nhu cu
+local bladeCombo, bladeLast = 0, 0
+local gasTargets, gasScanned, gasIndex = {}, 0, 0
+local specialLast = 0
+local function nextBladeCombo()
+	if tick() - bladeLast > 0.65 then
+		bladeCombo = 0
+	end
+	bladeCombo = bladeCombo >= 5 and 1 or bladeCombo + 1
+	bladeLast = tick()
+	return bladeCombo
+end
+local function mobsInRange(origin, range)
+	local found = {}
+	local enemies = workspace:FindFirstChild("Enemies")
+	for _, mob in ipairs(enemies and enemies:GetChildren() or {}) do
+		local hum = mob:FindFirstChildOfClass("Humanoid")
+		local part = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
+		if hum and hum.Health > 0 and part and not mob:GetAttribute("IsBoat") then
+			local distance = (part.Position - origin).Magnitude
+			if distance > 0.01 and distance <= range then
+				table.insert(found, { part = part, hum = hum, distance = distance })
+			end
+		end
+	end
+	return found
+end
+-- aimPos co gia tri: farm ban vao muc tieu; nil: aura tu tim mob
+getgenv().FruitSpecialM1 = function(tool, root, aimPos)
+	local remote = tool:FindFirstChild("LeftClickRemote")
+	local isGas = tool.Name == "Gas-Gas"
+	if not remote then
+		return false
+	end
+	if tick() - specialLast < (isGas and 0.03 or (aimPos and 0.08 or 0.05)) then
+		return true
+	end
+	specialLast = tick()
+	local origin = root.Position
+	if aimPos then
+		local offset = aimPos - origin
+		local unit = offset.Magnitude < 0.01 and Vector3.new(0.01, -0.8, 0.01) or offset.Unit
+		remote:FireServer(unit, isGas and 1 or nextBladeCombo())
+	elseif isGas then
+		if tick() - gasScanned >= 0.1 then
+			gasScanned = tick()
+			gasTargets = mobsInRange(origin, 100)
+			table.sort(gasTargets, function(a, b)
+				return a.distance < b.distance
+			end)
+			while #gasTargets > 6 do
+				table.remove(gasTargets)
+			end
+		end
+		for _ = 1, #gasTargets do
+			gasIndex = gasIndex % #gasTargets + 1
+			local target = gasTargets[gasIndex]
+			if target.part.Parent and target.hum.Health > 0 then
+				local offset = target.part.Position - origin
+				if offset.Magnitude > 0.01 and offset.Magnitude <= 100 then
+					remote:FireServer(offset.Unit, 1)
+					return true
+				end
+			end
+		end
+		remote:FireServer(Vector3.new(0.01, -500, 0.01), 1, true)
+	else
+		local combo = nextBladeCombo()
+		for _, target in ipairs(mobsInRange(origin, 60)) do
+			remote:FireServer((target.part.Position - origin).Unit, combo)
+		end
+	end
+	return true
+end
 local function m(E, l, Q)
 	local d = t.Character
 	local root = d and (d.PrimaryPart or d:FindFirstChild("HumanoidRootPart"))
@@ -7917,8 +7990,14 @@ local function m(E, l, Q)
 		getgenv().__FruitM1Last = nowIL
 		return getgenv().IceLightAttack(E, Q) == true
 	end
-	local remote = getgenv().FindFruitRemote(d) or getgenv().FindFruitRemote(t:FindFirstChildOfClass("Backpack"))
+	local remote, tool = getgenv().FindFruitRemote(d)
+	if not remote then
+		remote, tool = getgenv().FindFruitRemote(t:FindFirstChildOfClass("Backpack"))
+	end
 	if remote then
+		if tool.Name == "Gas-Gas" or tool.Name == "Blade-Blade" then
+			return getgenv().FruitSpecialM1(tool, root, pos)
+		end
 		return getgenv().FruitM1Fire(remote, root, pos, Q)
 	end
 	-- fruit khong co LeftClickRemote: giu cach cu (TAP)
@@ -8768,6 +8847,10 @@ do
 			getgenv().IceLightAttack(nil, false, RANGE)
 			return
 		end
+		if tool.Name == "Gas-Gas" or tool.Name == "Blade-Blade" then
+			getgenv().FruitSpecialM1(tool, root)
+			return tool.Name
+		end
 		getgenv().FruitM1Fire(remote, root)
 	end
 
@@ -8780,14 +8863,19 @@ do
 		local myToken = auraToken
 		task.spawn(function()
 			while auraToken == myToken and Settings["Aura T-rex"] do
+				local delay = DELAY
 				-- Tam nhuong luot khi tinh nang farm khac dang dung M1 fruit
 				if tick() - (getgenv().__FruitFarmAt or 0) >= 0.6 then
-					local ok, err = pcall(fruitAura)
+					local ok, result = pcall(fruitAura)
 					if not ok then
-						warn("[FruitAura]", err)
+						warn("[FruitAura]", result)
+					elseif result == "Gas-Gas" then
+						delay = 0.03
+					elseif result == "Blade-Blade" then
+						delay = 0.05
 					end
 				end
-				task.wait(DELAY)
+				task.wait(delay)
 			end
 		end)
 	end
